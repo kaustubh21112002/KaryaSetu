@@ -34,6 +34,7 @@ interface WorkspaceContextValue {
   members: WorkspaceMemberRecord[]
   invitations: WorkspaceInvitationRecord[]
   loading: boolean
+  error: string | null
   selectWorkspace: (id: string) => void
   createWorkspace: (name: string) => Promise<{ error: string | null }>
   updateWorkspaceName: (name: string) => Promise<{ error: string | null }>
@@ -46,17 +47,18 @@ interface WorkspaceContextValue {
 const WorkspaceContext = createContext<WorkspaceContextValue | undefined>(undefined)
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const { user, isConfigured } = useAuth()
+  const { user, loading: authLoading, isConfigured } = useAuth()
   const [workspaces, setWorkspaces] = useState<ManagedWorkspace[]>([])
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string | null>(null)
   const [members, setMembers] = useState<WorkspaceMemberRecord[]>([])
   const [invitations, setInvitations] = useState<WorkspaceInvitationRecord[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0] ?? null
 
   const loadWorkspaces = async () => {
-    if (!supabase || !user || !isConfigured) {
+    if (!supabase || !isConfigured) {
       const fallback: ManagedWorkspace[] = DEMO_WORKSPACES.map((w, idx) => ({
         id: w.id,
         name: w.name,
@@ -70,13 +72,31 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       return
     }
 
+    if (!user) {
+      setWorkspaces([])
+      setActiveWorkspaceId(null)
+      setLoading(false)
+      return
+    }
+
+    if (authLoading) return
+
     setLoading(true)
-    const { data, error } = await supabase
+    setError(null)
+    const { data, error: fetchErr } = await supabase
       .from('workspace_members')
       .select('role, workspaces ( id, name, slug, owner_id )')
       .eq('user_id', user.id)
 
-    if (!error && data) {
+    if (fetchErr) {
+      setError(fetchErr.message)
+      setWorkspaces([])
+      setActiveWorkspaceId(null)
+      setLoading(false)
+      return
+    }
+
+    if (data) {
       const mapped: ManagedWorkspace[] = data
         .map((row: Record<string, unknown>) => {
           const ws = row.workspaces as Record<string, string> | null
@@ -145,13 +165,28 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     loadWorkspaces()
-  }, [user?.id, isConfigured])
+  }, [user?.id, authLoading, isConfigured])
 
   useEffect(() => {
     if (activeWorkspace?.id) {
       loadWorkspaceDetails(activeWorkspace.id)
     }
   }, [activeWorkspace?.id])
+
+  useEffect(() => {
+    if (!supabase || !isConfigured || !user) return
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return
+      void loadWorkspaces()
+      if (activeWorkspace?.id) {
+        void loadWorkspaceDetails(activeWorkspace.id)
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }, [user?.id, isConfigured, activeWorkspace?.id])
 
   const selectWorkspace = (id: string) => {
     if (workspaces.some((w) => w.id === id)) {
@@ -243,6 +278,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         members,
         invitations,
         loading,
+        error,
         selectWorkspace,
         createWorkspace,
         updateWorkspaceName,

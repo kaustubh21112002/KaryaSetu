@@ -1,11 +1,13 @@
 import '@testing-library/jest-dom/vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { TasksPage } from './TasksPage'
 
 const mockFetchTasks = vi.fn()
 const mockFetchProjects = vi.fn()
-let currentWorkspaceId = 'ws-1'
+const mockCreateTask = vi.fn()
+let currentWorkspaceId = '11111111-1111-4111-8111-111111111111'
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {},
@@ -22,32 +24,41 @@ vi.mock('@/features/auth/AuthContext', () => ({
 vi.mock('@/features/workspaces/WorkspaceContext', () => ({
   useWorkspace: () => ({
     activeWorkspace: { id: currentWorkspaceId, name: `Workspace ${currentWorkspaceId}`, role: 'owner' },
+    members: [{ userId: 'usr-1', fullName: 'Aarav Sharma', email: 'aarav@karyasetu.in', role: 'owner' }],
   }),
 }))
 
 vi.mock('@/features/projects/projectTaskService', () => ({
   fetchWorkspaceTasks: (...args: unknown[]) => mockFetchTasks(...args),
   fetchWorkspaceProjects: (...args: unknown[]) => mockFetchProjects(...args),
-  createWorkspaceTask: vi.fn(),
+  createWorkspaceTask: (...args: unknown[]) => mockCreateTask(...args),
   updateWorkspaceTaskStatus: vi.fn(),
 }))
 
-describe('TasksPage states & workspace isolation', () => {
+function renderTasksPage() {
+  return render(
+    <MemoryRouter>
+      <TasksPage />
+    </MemoryRouter>
+  )
+}
+
+describe('TasksPage states, workspace isolation & New Task modal', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    currentWorkspaceId = 'ws-1'
+    currentWorkspaceId = '11111111-1111-4111-8111-111111111111'
     mockFetchProjects.mockResolvedValue({ data: [{ id: 'p1', name: 'Core' }], error: null })
   })
 
   it('renders loading state initially', () => {
     mockFetchTasks.mockReturnValue(new Promise(() => {}))
-    render(<TasksPage />)
+    renderTasksPage()
     expect(screen.getByText(/Loading tasks/i)).toBeInTheDocument()
   })
 
   it('renders empty state when no tasks exist and never shows demo data', async () => {
     mockFetchTasks.mockResolvedValue({ data: [], error: null })
-    render(<TasksPage />)
+    renderTasksPage()
     await waitFor(() => {
       expect(screen.getByText(/No tasks in this view/i)).toBeInTheDocument()
     })
@@ -56,7 +67,7 @@ describe('TasksPage states & workspace isolation', () => {
 
   it('renders error state when Supabase query fails (never falls back to demo data)', async () => {
     mockFetchTasks.mockResolvedValue({ data: [], error: 'Permission denied by RLS' })
-    render(<TasksPage />)
+    renderTasksPage()
     await waitFor(() => {
       expect(screen.getByText(/Permission denied by RLS/i)).toBeInTheDocument()
     })
@@ -68,20 +79,22 @@ describe('TasksPage states & workspace isolation', () => {
       data: [
         {
           id: 't1',
-          workspaceId: 'ws-1',
+          workspaceId: currentWorkspaceId,
           projectId: 'p1',
           projectName: 'Core',
           title: 'Real Supabase Task',
           status: 'Todo',
           priority: 'High',
           dueDate: '2026-12-10',
+          linkedMessageId: 'msg-123',
         },
       ],
       error: null,
     })
-    render(<TasksPage />)
+    renderTasksPage()
     await waitFor(() => {
       expect(screen.getByText('Real Supabase Task')).toBeInTheDocument()
+      expect(screen.getByText('From Message')).toBeInTheDocument()
     })
   })
 
@@ -92,12 +105,12 @@ describe('TasksPage states & workspace isolation', () => {
     })
 
     mockFetchTasks.mockImplementation((_client: unknown, wsId: string) => {
-      if (wsId === 'ws-1') return ws1Promise
+      if (wsId === '11111111-1111-4111-8111-111111111111') return ws1Promise
       return Promise.resolve({
         data: [
           {
             id: 't-ws2',
-            workspaceId: 'ws-2',
+            workspaceId: '22222222-2222-4222-8222-222222222222',
             projectId: 'p2',
             projectName: 'WS2',
             title: 'Workspace B Task',
@@ -110,20 +123,23 @@ describe('TasksPage states & workspace isolation', () => {
       })
     })
 
-    const { rerender } = render(<TasksPage />)
-    currentWorkspaceId = 'ws-2'
-    rerender(<TasksPage />)
+    const { rerender } = renderTasksPage()
+    currentWorkspaceId = '22222222-2222-4222-8222-222222222222'
+    rerender(
+      <MemoryRouter>
+        <TasksPage />
+      </MemoryRouter>
+    )
 
     await waitFor(() => {
       expect(screen.getByText('Workspace B Task')).toBeInTheDocument()
     })
 
-    // Resolve slow Workspace A response after Workspace B is already rendered
     resolveWs1({
       data: [
         {
           id: 't-ws1',
-          workspaceId: 'ws-1',
+          workspaceId: '11111111-1111-4111-8111-111111111111',
           projectId: 'p1',
           projectName: 'WS1',
           title: 'Stale Workspace A Task',
@@ -139,5 +155,42 @@ describe('TasksPage states & workspace isolation', () => {
       expect(screen.getByText('Workspace B Task')).toBeInTheDocument()
       expect(screen.queryByText('Stale Workspace A Task')).not.toBeInTheDocument()
     })
+  })
+
+  it('opens New Task modal, validates empty title, and creates a task in Supabase', async () => {
+    mockFetchTasks.mockResolvedValue({ data: [], error: null })
+    mockCreateTask.mockResolvedValue({
+      data: {
+        id: 't-new',
+        workspaceId: currentWorkspaceId,
+        projectId: 'p1',
+        projectName: 'Core',
+        title: 'Ship GST Export',
+        status: 'Todo',
+        priority: 'High',
+        dueDate: null,
+      },
+      error: null,
+    })
+
+    renderTasksPage()
+    await waitFor(() => {
+      expect(screen.getByText(/No tasks in this view/i)).toBeInTheDocument()
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /New Task/i }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Create Task/i }))
+    expect(screen.getByText(/Task title is required/i)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(/Task Title/i), { target: { value: 'Ship GST Export' } })
+    fireEvent.click(screen.getByRole('button', { name: /Create Task/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Ship GST Export')).toBeInTheDocument()
+      expect(screen.getByText(/Task "Ship GST Export" created/i)).toBeInTheDocument()
+    })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

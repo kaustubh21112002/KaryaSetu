@@ -26,12 +26,23 @@ describe('projectTaskService (unit tests with mocked Supabase)', () => {
   it('validates project name length before inserting', async () => {
     const client = createMockClient()
     const res = await createWorkspaceProject(client, {
-      workspaceId: 'ws-1',
+      workspaceId: '11111111-1111-4111-8111-111111111111',
       userId: 'usr-1',
       name: 'A',
     })
     expect(res.data).toBeNull()
     expect(res.error).toBe('Project name must be at least 2 characters.')
+  })
+
+  it('rejects non-UUID workspace IDs such as demo "ws-1"', async () => {
+    const client = createMockClient()
+    const res = await createWorkspaceProject(client, {
+      workspaceId: 'ws-1',
+      userId: 'usr-1',
+      name: 'Valid Name',
+    })
+    expect(res.data).toBeNull()
+    expect(res.error).toBe('Invalid workspace ID. Please select or create a valid workspace.')
   })
 
   it('rejects task creation when target project is not in the active workspace', async () => {
@@ -43,7 +54,7 @@ describe('projectTaskService (unit tests with mocked Supabase)', () => {
     const client = createMockClient(chain)
 
     const res = await createWorkspaceTask(client, {
-      workspaceId: 'ws-1',
+      workspaceId: '11111111-1111-4111-8111-111111111111',
       userId: 'usr-1',
       projectId: 'proj-other-ws',
       title: 'Cross-workspace task',

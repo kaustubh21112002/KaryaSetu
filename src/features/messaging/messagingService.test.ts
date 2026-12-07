@@ -2,8 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   fetchConversationMessages,
+  getAttachmentSignedUrl,
+  MAX_ATTACHMENT_BYTES,
   sendDirectMessage,
   startDirectConversation,
+  toggleMessageReaction,
+  validateAttachmentFile,
 } from './messagingService'
 
 function createMockClient(overrides: Record<string, unknown> = {}) {
@@ -50,5 +54,64 @@ describe('messagingService', () => {
     const res = await fetchConversationMessages(client, 'ws-1', { conversationId: 'conv-other' })
     expect(res.data).toEqual([])
     expect(res.error).toBe('RLS blocked conversation')
+  })
+
+  it('validates attachment file type and 10 MB size limit', () => {
+    expect(validateAttachmentFile({ name: 'doc.pdf', type: 'application/pdf', size: 1024 })).toBeNull()
+    expect(validateAttachmentFile({ name: 'bad.exe', type: 'application/x-msdownload', size: 1024 })).toContain('Unsupported file type')
+    expect(validateAttachmentFile({ name: 'big.pdf', type: 'application/pdf', size: MAX_ATTACHMENT_BYTES + 1 })).toContain('10 MB')
+  })
+
+  it('toggles message reactions (insert vs delete)', async () => {
+    const insertMock = vi.fn().mockResolvedValue({ error: null })
+    const deleteMock = vi.fn().mockReturnValue({
+      eq: vi.fn().mockReturnThis(),
+    })
+    const client = {
+      from: vi.fn(() => ({ insert: insertMock, delete: deleteMock })),
+    } as unknown as SupabaseClient
+
+    const addRes = await toggleMessageReaction(client, {
+      messageId: 'm1',
+      userId: 'u1',
+      emoji: '👍',
+      hasReacted: false,
+    })
+    expect(addRes.error).toBeNull()
+    expect(insertMock).toHaveBeenCalled()
+  })
+
+  it('generates signed URLs for authorized private attachments and blocks unauthorized paths', async () => {
+    const authorizedClient = {
+      from: vi.fn(() => ({
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'att-1' }, error: null }),
+      })),
+      storage: {
+        from: vi.fn(() => ({
+          createSignedUrl: vi.fn().mockResolvedValue({
+            data: { signedUrl: 'https://example.supabase.co/signed/file.pdf' },
+            error: null,
+          }),
+        })),
+      },
+    } as unknown as SupabaseClient
+
+    const res = await getAttachmentSignedUrl(authorizedClient, 'ws-1/m1/file.pdf')
+    expect(res.error).toBeNull()
+    expect(res.url).toContain('signed/file.pdf')
+
+    const unauthorizedClient = {
+      from: vi.fn(() => ({
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+      })),
+    } as unknown as SupabaseClient
+
+    const denied = await getAttachmentSignedUrl(unauthorizedClient, 'ws-other/m2/secret.pdf')
+    expect(denied.url).toBeNull()
+    expect(denied.error).toBe('Not authorized to access this attachment.')
   })
 })

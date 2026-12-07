@@ -1,9 +1,10 @@
 import '@testing-library/jest-dom/vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { ProjectsPage } from './ProjectsPage'
 
 const mockFetchProjects = vi.fn()
+const mockCreateProject = vi.fn()
 let currentWorkspaceId = 'ws-1'
 
 vi.mock('@/lib/supabase', () => ({
@@ -26,10 +27,10 @@ vi.mock('@/features/workspaces/WorkspaceContext', () => ({
 
 vi.mock('@/features/projects/projectTaskService', () => ({
   fetchWorkspaceProjects: (...args: unknown[]) => mockFetchProjects(...args),
-  createWorkspaceProject: vi.fn(),
+  createWorkspaceProject: (...args: unknown[]) => mockCreateProject(...args),
 }))
 
-describe('ProjectsPage states & workspace isolation', () => {
+describe('ProjectsPage states, workspace isolation & New Project dialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     currentWorkspaceId = 'ws-1'
@@ -110,5 +111,74 @@ describe('ProjectsPage states & workspace isolation', () => {
       expect(screen.getByText('Workspace B Project')).toBeInTheDocument()
       expect(screen.queryByText('Stale Workspace A Project')).not.toBeInTheDocument()
     })
+  })
+
+  it('opens New Project dialog, validates empty name, and closes on Cancel', async () => {
+    mockFetchProjects.mockResolvedValue({ data: [], error: null })
+    render(<ProjectsPage />)
+
+    await waitFor(() => {
+      expect(screen.getByText(/No projects yet/i)).toBeInTheDocument()
+    })
+
+    fireEvent.click(screen.getAllByRole('button', { name: /New Project/i })[0])
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Create Project/i }))
+    expect(screen.getByText(/Project name must be at least 2 characters/i)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Cancel/i }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('creates a project in Supabase and adds it to the list', async () => {
+    mockFetchProjects.mockResolvedValue({ data: [], error: null })
+    mockCreateProject.mockResolvedValue({
+      data: {
+        id: 'p-new',
+        workspaceId: 'ws-1',
+        name: 'Q1 Launch',
+        description: 'Core rollout',
+        status: 'On Track',
+        progress: 0,
+        dueDate: null,
+      },
+      error: null,
+    })
+
+    render(<ProjectsPage />)
+    await waitFor(() => {
+      expect(screen.getByText(/No projects yet/i)).toBeInTheDocument()
+    })
+
+    fireEvent.click(screen.getAllByRole('button', { name: /New Project/i })[0])
+    fireEvent.change(screen.getByLabelText(/Project Name/i), { target: { value: 'Q1 Launch' } })
+    fireEvent.change(screen.getByLabelText(/Description/i), { target: { value: 'Core rollout' } })
+    fireEvent.click(screen.getByRole('button', { name: /Create Project/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText('Q1 Launch')).toBeInTheDocument()
+      expect(screen.getByText(/Project "Q1 Launch" created/i)).toBeInTheDocument()
+    })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('displays an error in the dialog when Supabase creation fails', async () => {
+    mockFetchProjects.mockResolvedValue({ data: [], error: null })
+    mockCreateProject.mockResolvedValue({ data: null, error: 'RLS insert denied' })
+
+    render(<ProjectsPage />)
+    await waitFor(() => {
+      expect(screen.getByText(/No projects yet/i)).toBeInTheDocument()
+    })
+
+    fireEvent.click(screen.getAllByRole('button', { name: /New Project/i })[0])
+    fireEvent.change(screen.getByLabelText(/Project Name/i), { target: { value: 'Blocked Project' } })
+    fireEvent.click(screen.getByRole('button', { name: /Create Project/i }))
+
+    await waitFor(() => {
+      expect(screen.getByText(/RLS insert denied/i)).toBeInTheDocument()
+    })
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 })

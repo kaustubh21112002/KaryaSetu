@@ -104,7 +104,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         emailRedirectTo: `${window.location.origin}/app`,
       },
     })
-    if (error) return { error: error.message, needsVerification: false }
+    if (error) {
+      console.error('[KaryaSetu Auth] signUp failed:', {
+        name: error.name,
+        code: (error as { code?: string }).code ?? null,
+        status: error.status ?? null,
+        message: error.message,
+      })
+      return { error: error.message, needsVerification: false }
+    }
     const needsVerification = Boolean(data.user && !data.session)
     return { error: null, needsVerification }
   }

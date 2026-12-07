@@ -19,6 +19,13 @@ export interface WorkspaceTask {
   status: 'Todo' | 'In Progress' | 'Review' | 'Done'
   priority: 'Low' | 'Medium' | 'High'
   dueDate: string | null
+  linkedMessageId?: string | null
+}
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export function isValidUuid(value: string): boolean {
+  return UUID_REGEX.test(value)
 }
 
 export async function fetchWorkspaceProjects(
@@ -63,6 +70,12 @@ export async function createWorkspaceProject(
   if (!input.workspaceId || !input.userId) {
     return { data: null, error: 'Workspace and user authentication are required.' }
   }
+  if (!isValidUuid(input.workspaceId)) {
+    return { data: null, error: 'Invalid workspace ID. Please select or create a valid workspace.' }
+  }
+  if (!isValidUuid(input.workspaceId)) {
+    return { data: null, error: 'Invalid workspace ID. Please select or create a valid workspace.' }
+  }
   if (cleanName.length < 2) {
     return { data: null, error: 'Project name must be at least 2 characters.' }
   }
@@ -104,7 +117,7 @@ export async function fetchWorkspaceTasks(
 
   const { data, error } = await client
     .from('tasks')
-    .select('id, workspace_id, project_id, title, status, priority, due_date, projects ( name )')
+    .select('id, workspace_id, project_id, title, status, priority, due_date, projects ( name ), task_message_links ( message_id )')
     .eq('workspace_id', workspaceId)
     .order('created_at', { ascending: false })
 
@@ -113,6 +126,7 @@ export async function fetchWorkspaceTasks(
   return {
     data: (data ?? []).map((t: Record<string, unknown>) => {
       const proj = t.projects as { name?: string } | null
+      const links = (t.task_message_links as Array<{ message_id?: string }> | null) ?? []
       return {
         id: t.id as string,
         workspaceId: t.workspace_id as string,
@@ -122,6 +136,7 @@ export async function fetchWorkspaceTasks(
         status: t.status as WorkspaceTask['status'],
         priority: t.priority as WorkspaceTask['priority'],
         dueDate: (t.due_date as string | null) ?? null,
+        linkedMessageId: links[0]?.message_id ?? null,
       }
     }),
     error: null,
@@ -136,12 +151,20 @@ export async function createWorkspaceTask(
     projectId: string
     title: string
     priority?: WorkspaceTask['priority']
+    status?: WorkspaceTask['status']
+    assigneeId?: string | null
     dueDate?: string | null
   }
 ): Promise<{ data: WorkspaceTask | null; error: string | null }> {
   const cleanTitle = input.title.trim()
   if (!input.workspaceId || !input.userId) {
     return { data: null, error: 'Workspace and user authentication are required.' }
+  }
+  if (!isValidUuid(input.workspaceId)) {
+    return { data: null, error: 'Invalid workspace ID. Please select or create a valid workspace.' }
+  }
+  if (!isValidUuid(input.workspaceId)) {
+    return { data: null, error: 'Invalid workspace ID. Please select or create a valid workspace.' }
   }
   if (!input.projectId) {
     return { data: null, error: 'A target project is required.' }
@@ -170,6 +193,8 @@ export async function createWorkspaceTask(
       project_id: input.projectId,
       title: cleanTitle,
       priority: input.priority ?? 'Medium',
+      status: input.status ?? 'Todo',
+      assignee_id: input.assigneeId || null,
       due_date: input.dueDate || null,
       created_by: input.userId,
     })

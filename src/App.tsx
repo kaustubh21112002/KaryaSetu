@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { AuthProvider } from '@/features/auth/AuthContext'
 import { WorkspaceProvider } from '@/features/workspaces/WorkspaceContext'
@@ -31,6 +31,9 @@ const SettingsPage = lazy(() =>
 )
 const DeveloperPage = lazy(() =>
   import('@/pages/DeveloperPage').then((m) => ({ default: m.DeveloperPage }))
+)
+const NotFoundPage = lazy(() =>
+  import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
 )
 
 function PageFallback() {
@@ -79,7 +82,7 @@ export function App() {
                 <Route path="developer" element={<DeveloperPage />} />
               </Route>
 
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </Suspense>
         </BrowserRouter>

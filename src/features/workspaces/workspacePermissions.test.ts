@@ -5,6 +5,7 @@ import {
   canDeleteWorkspace,
   canInviteMembers,
   canRemoveMember,
+  canWriteWorkspaceContent,
 } from './workspacePermissions'
 
 describe('workspacePermissions', () => {
@@ -29,5 +30,13 @@ describe('workspacePermissions', () => {
     expect(canRemoveMember('admin', 'u1', 'u2', 'owner')).toBe(false)
     expect(canRemoveMember('member', 'u1', 'u2', 'guest')).toBe(false)
     expect(canRemoveMember('admin', 'u1', 'u2', 'member')).toBe(true)
+  })
+
+  it('blocks guest role from writing projects, tasks, or pages while allowing members/admins/owners', () => {
+    expect(canWriteWorkspaceContent('guest')).toBe(false)
+    expect(canWriteWorkspaceContent(null)).toBe(false)
+    expect(canWriteWorkspaceContent('member')).toBe(true)
+    expect(canWriteWorkspaceContent('admin')).toBe(true)
+    expect(canWriteWorkspaceContent('owner')).toBe(true)
   })
 })

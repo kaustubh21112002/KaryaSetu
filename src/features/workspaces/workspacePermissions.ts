@@ -8,6 +8,10 @@ export function canDeleteWorkspace(role: WorkspaceRole | null): boolean {
   return role === 'owner'
 }
 
+export function canWriteWorkspaceContent(role: WorkspaceRole | null): boolean {
+  return role === 'owner' || role === 'admin' || role === 'member'
+}
+
 export function canInviteMembers(role: WorkspaceRole | null): boolean {
   return role === 'owner' || role === 'admin'
 }
