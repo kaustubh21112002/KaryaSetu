@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { canManageWorkspace, type WorkspaceRole } from '@/features/workspaces/workspacePermissions'
 
 export const ALLOWED_API_SCOPES = [
+  'workspaces:read',
   'projects:read',
   'projects:write',
   'tasks:read',

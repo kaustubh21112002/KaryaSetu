@@ -12,6 +12,11 @@ import {
   type WorkspaceProject,
   type WorkspaceTask,
 } from '@/features/projects/projectTaskService'
+import {
+  fetchWorkspaceApprovals,
+  type TaskApprovalRecord,
+} from '@/features/tasks/taskApprovalService'
+import { TaskApprovalModal } from '@/features/tasks/TaskApprovalModal'
 import { DEMO_TASKS } from '@/data/mockData'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
@@ -25,6 +30,8 @@ export function TasksPage() {
 
   const [tasks, setTasks] = useState<WorkspaceTask[]>([])
   const [projects, setProjects] = useState<WorkspaceProject[]>([])
+  const [approvals, setApprovals] = useState<TaskApprovalRecord[]>([])
+  const [approvalTask, setApprovalTask] = useState<WorkspaceTask | null>(null)
   const [viewMode, setViewMode] = useState<'list' | 'board'>('list')
   const [statusFilter, setStatusFilter] = useState<'All' | WorkspaceTask['status']>('All')
   const [newTitle, setNewTitle] = useState('')
@@ -86,9 +93,10 @@ export function TasksPage() {
       setLoading(true)
       setError(null)
 
-      const [taskRes, projRes] = await Promise.all([
+      const [taskRes, projRes, appRes] = await Promise.all([
         fetchWorkspaceTasks(supabase, activeWorkspace.id),
         fetchWorkspaceProjects(supabase, activeWorkspace.id),
+        fetchWorkspaceApprovals(supabase, activeWorkspace.id),
       ])
 
       if (cancelled) return
@@ -98,6 +106,10 @@ export function TasksPage() {
         setError(taskRes.error)
       } else {
         setTasks(taskRes.data)
+      }
+
+      if (!appRes.error) {
+        setApprovals(appRes.data)
       }
 
       if (!projRes.error) {
@@ -347,6 +359,32 @@ export function TasksPage() {
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
+                {(() => {
+                  const latest = approvals.find((a) => a.taskId === task.id)
+                  return latest ? (
+                    <Badge
+                      variant={
+                        latest.status === 'Approved'
+                          ? 'blue'
+                          : latest.status === 'Rejected'
+                            ? 'danger'
+                            : 'warning'
+                      }
+                    >
+                      {latest.status}
+                    </Badge>
+                  ) : null
+                })()}
+                {isConfigured && supabase && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setApprovalTask(task)}
+                  >
+                    Approval
+                  </Button>
+                )}
                 <Badge
                   variant={
                     task.priority === 'High'
@@ -535,6 +573,23 @@ export function TasksPage() {
             </form>
           </div>
         </div>
+      )}
+      {approvalTask && activeWorkspace && user && (
+        <TaskApprovalModal
+          workspaceId={activeWorkspace.id}
+          taskId={approvalTask.id}
+          taskTitle={approvalTask.title}
+          currentUserId={user.id}
+          currentUserRole={activeWorkspace.role}
+          members={members}
+          approvals={approvals.filter((a) => a.taskId === approvalTask.id)}
+          onClose={() => setApprovalTask(null)}
+          onUpdated={async () => {
+            if (!supabase || !activeWorkspace) return
+            const res = await fetchWorkspaceApprovals(supabase, activeWorkspace.id)
+            if (!res.error) setApprovals(res.data)
+          }}
+        />
       )}
     </div>
   )

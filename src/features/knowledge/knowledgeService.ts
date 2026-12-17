@@ -69,6 +69,7 @@ export async function createWorkspacePage(
     parentId?: string | null
     title?: string
     collection?: string
+    content?: string
   }
 ): Promise<{ data: KnowledgePageRecord | null; error: string | null }> {
   if (!input.workspaceId || !input.userId) {
@@ -85,7 +86,7 @@ export async function createWorkspacePage(
       parent_id: input.parentId ?? null,
       collection: input.collection ?? 'General',
       title: (input.title ?? 'Untitled Page').trim() || 'Untitled Page',
-      content: '<p></p>',
+      content: input.content ?? '<p></p>',
       created_by: input.userId,
       updated_by: input.userId,
     })

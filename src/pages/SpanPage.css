@@ -1,0 +1,190 @@
+@font-face {
+  font-family: "Switzer";
+  src: url("https://framerusercontent.com/third-party-assets/fontshare/wf/BLNB4FAQFNK56DWWNF7PMGTCOTZHOEII/ST3WKSSDMBK2MIQQO3MAVYWLF4FTOLFV/6IN5WOLRCYP4G4MOCOHOMXNON6Q7MDAR.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Switzer";
+  src: url("https://framerusercontent.com/third-party-assets/fontshare/wf/OYB4CXKJQXKTNSLJMTDQOIVUL2V5EL7S/WYO2P7DQVV5RNXGMCUO2HL4RJP4VFUAS/6XPIMU23OJVRY676OG5YVJMWEHWICATX.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Switzer";
+  src: url("https://framerusercontent.com/third-party-assets/fontshare/wf/5SZVFDB7V52TI6ULVC6J3WQZQCIZVDV5/ODYPSTCUDMKSTYIPTV4CLQ7URIK7XYBJ/YS3VPNVO4B3TOJMEXDGFZQ4TLZGGSRZC.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Fragment Mono";
+  src: url("https://fonts.gstatic.com/s/fragmentmono/v6/4iCr6K5wfMRRjxp0DA6-2CLnB4NHhg.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+.span-page {
+  --bg: #000309;
+  --fg: #ffffff;
+  --panel: #07101e;
+  --muted: #8d929c;
+  --accent: #416dff;
+  --line: #ffffff20;
+  --sans: "Switzer", system-ui, sans-serif;
+  --mono: "Fragment Mono", monospace;
+  --max: 1140px;
+  --gutter: 30px;
+  --section-space: 96px;
+  --radius: 30px;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--sans);
+  overflow-x: clip;
+}
+
+.span-shell {
+  width: min(var(--max), calc(100% - 2 * var(--gutter)));
+  margin-inline: auto;
+}
+
+.span-nav {
+  position: fixed;
+  z-index: 50;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(var(--max), calc(100% - 2 * var(--gutter)));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.span-nav-capsule {
+  display: flex;
+  gap: 18px;
+  padding: 10px 18px;
+  border: 1px solid #ffffff16;
+  border-radius: 18px;
+  background: #07101ecc;
+  backdrop-filter: blur(18px);
+  font-size: 14px;
+}
+
+.span-hero {
+  text-align: center;
+  position: relative;
+  padding: 144px var(--gutter) 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.span-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: -400px -30% auto;
+  height: 760px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #214baf88, transparent 65%);
+  border: 1px solid #ffffff0a;
+  box-shadow: 0 40px 0 1px #ffffff04, 0 80px 0 1px #ffffff04, 0 120px 0 1px #ffffff04;
+}
+
+.span-hero h1 {
+  font-size: 64px;
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+  margin: 24px 0 20px;
+}
+
+.span-section {
+  padding-block: var(--section-space);
+  scroll-margin-top: 96px;
+}
+
+.span-section h2 {
+  font-size: 42px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+}
+
+.span-surface {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.span-marquee {
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+
+.span-marquee-track {
+  display: flex;
+  width: max-content;
+  gap: 48px;
+  animation: span-marquee 28s linear infinite;
+}
+
+.span-marquee:hover .span-marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes span-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.span-orbit {
+  position: relative;
+  aspect-ratio: 1;
+  max-width: 460px;
+  margin: auto;
+}
+
+.span-orbit-ring {
+  position: absolute;
+  border: 1px solid #ffffff16;
+  border-radius: 50%;
+  inset: 10%;
+  animation: span-orbit 45s linear infinite;
+}
+
+.span-orbit-ring.inner {
+  inset: 28%;
+  animation-direction: reverse;
+}
+
+@keyframes span-orbit {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@media (max-width: 809.98px) {
+  .span-hero h1 {
+    font-size: 42px;
+  }
+  .span-section h2 {
+    font-size: 32px;
+  }
+  .span-nav-capsule {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .span-marquee-track,
+  .span-orbit-ring {
+    animation: none !important;
+  }
+}

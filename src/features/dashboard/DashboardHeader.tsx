@@ -1,10 +1,15 @@
 import { Link } from 'react-router-dom'
-import { Bell, Calendar, Search } from 'lucide-react'
+import { Bell, Calendar } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 
 interface DashboardHeaderProps {
   userName: string
+  hasName?: boolean
+  hasWorkspace?: boolean
+  isDemo?: boolean
+  unreadCount?: number
+  pendingTasksCount?: number
   workspaceName: string
   planName: string
   memberCount: number
@@ -12,6 +17,11 @@ interface DashboardHeaderProps {
 
 export function DashboardHeader({
   userName,
+  hasName = true,
+  hasWorkspace = true,
+  isDemo = false,
+  unreadCount = 0,
+  pendingTasksCount = 0,
   workspaceName,
   planName,
   memberCount,
@@ -28,16 +38,30 @@ export function DashboardHeader({
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-            Good evening, {userName.split(' ')[0]}
+            {hasName ? `Good evening, ${userName.split(' ')[0]}` : 'Welcome'}
           </h1>
-          <Badge variant="default">Sample Data</Badge>
+          {isDemo && <Badge variant="default">Sample Data</Badge>}
         </div>
+        {!hasName && (
+          <p className="text-xs text-slate-500">
+            <Link to="/app/settings" className="font-medium text-teal-600 hover:underline">
+              Set your name
+            </Link>{' '}
+            in Settings.
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-          <span className="font-semibold text-slate-700">{workspaceName}</span>
-          <span>·</span>
-          <span>
-            {planName} ({memberCount} members)
-          </span>
+          {hasWorkspace ? (
+            <>
+              <span className="font-semibold text-slate-700">{workspaceName}</span>
+              <span>·</span>
+              <span>
+                {planName} ({memberCount} members)
+              </span>
+            </>
+          ) : (
+            <span className="font-semibold text-slate-700">No workspace</span>
+          )}
           <span>·</span>
           <span className="inline-flex items-center gap-1">
             <Calendar className="h-3.5 w-3.5 text-slate-400" />
@@ -47,25 +71,17 @@ export function DashboardHeader({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
-          }}
-        >
-          <Search className="h-3.5 w-3.5 text-slate-500" />
-          Search
-        </Button>
         <Link to="/app/chat">
           <Button variant="outline" size="sm">
             <Bell className="h-3.5 w-3.5 text-slate-500" />
-            7 Unread
+            {unreadCount} Unread
           </Button>
         </Link>
-        <Link to="/app/tasks">
-          <Button size="sm">Next: Review Tasks</Button>
-        </Link>
+        {pendingTasksCount > 0 && (
+          <Link to="/app/tasks">
+            <Button size="sm">Next: Review Tasks</Button>
+          </Link>
+        )}
       </div>
     </div>
   )

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import LinkExtension from '@tiptap/extension-link'
@@ -54,6 +54,8 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { StarterKitEmptyState } from '@/features/onboarding/StarterKitEmptyState'
+import { useStarterKitAction } from '@/features/onboarding/useStarterKitAction'
 import { cn } from '@/lib/utils'
 
 type SaveState = 'Saved' | 'Unsaved' | 'Saving...' | 'Save failed'
@@ -63,6 +65,20 @@ export function KnowledgePage() {
   const { activeWorkspace, members } = useWorkspace()
 
   const [pages, setPages] = useState<KnowledgePageRecord[]>([])
+
+  const reloadPages = useCallback(async () => {
+    if (!isConfigured || !supabase || !user || !activeWorkspace) return
+    const { data, error: fetchErr } = await fetchWorkspacePages(supabase, activeWorkspace.id)
+    if (!fetchErr) {
+      setPages(data)
+      setSelectedId((prev) =>
+        prev && data.some((p) => p.id === prev) ? prev : data[0]?.id ?? ''
+      )
+    }
+  }, [isConfigured, user, activeWorkspace])
+
+  const { run: runStarterKit, applying: applyingStarterKit, error: starterKitError } =
+    useStarterKitAction(reloadPages)
   const [selectedId, setSelectedId] = useState<string>('')
   const [searchQuery, setSearchQuery] = useState('')
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({})
@@ -524,13 +540,21 @@ export function KnowledgePage() {
           </div>
         ) : !activeDoc ? (
           <div className="flex flex-1 items-center justify-center p-6">
-            <EmptyState
-              icon={BookOpen}
-              title="No pages yet"
-              description="Create your first knowledge page to document processes and playbooks."
-              actionLabel="New Page"
-              onAction={() => handleCreatePage(null)}
-            />
+            {pages.length === 0 && activeWorkspace && isConfigured ? (
+              <StarterKitEmptyState
+                onApply={runStarterKit}
+                applying={applyingStarterKit}
+                error={starterKitError}
+              />
+            ) : (
+              <EmptyState
+                icon={BookOpen}
+                title="No pages yet"
+                description="Create your first knowledge page to document processes and playbooks."
+                actionLabel="New Page"
+                onAction={() => handleCreatePage(null)}
+              />
+            )}
           </div>
         ) : (
           <>

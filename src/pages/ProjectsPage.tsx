@@ -1,7 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, FolderKanban, Loader2, Plus, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { StarterKitEmptyState } from '@/features/onboarding/StarterKitEmptyState'
+import { useStarterKitAction } from '@/features/onboarding/useStarterKitAction'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useWorkspace } from '@/features/workspaces/WorkspaceContext'
 import {
@@ -21,6 +23,17 @@ export function ProjectsPage() {
   const { activeWorkspace, loading: wsLoading, error: wsError } = useWorkspace()
 
   const [projects, setProjects] = useState<WorkspaceProject[]>([])
+
+  const reloadProjects = useCallback(async () => {
+    if (!isConfigured || !supabase || !user || !activeWorkspace) return
+    const { data, error: fetchErr } = await fetchWorkspaceProjects(supabase, activeWorkspace.id)
+    if (!fetchErr) {
+      setProjects(data)
+    }
+  }, [isConfigured, user, activeWorkspace])
+
+  const { run: runStarterKit, applying: applyingStarterKit, error: starterKitError } =
+    useStarterKitAction(reloadProjects)
   const [filter, setFilter] = useState<'All' | 'On Track' | 'At Risk'>('All')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -205,17 +218,25 @@ export function ProjectsPage() {
           Loading projects...
         </div>
       ) : filtered.length === 0 ? (
-        <EmptyState
-          icon={FolderKanban}
-          title={projects.length === 0 ? 'No projects yet' : 'No matching projects'}
-          description={
-            projects.length === 0
-              ? 'Create your first project to organize tasks and milestones.'
-              : 'Try changing the status filter.'
-          }
-          actionLabel={projects.length === 0 ? 'New Project' : 'Reset Filter'}
-          onAction={() => (projects.length === 0 ? openDialog() : setFilter('All'))}
-        />
+        projects.length === 0 && activeWorkspace && isConfigured ? (
+          <StarterKitEmptyState
+            onApply={runStarterKit}
+            applying={applyingStarterKit}
+            error={starterKitError}
+          />
+        ) : (
+          <EmptyState
+            icon={FolderKanban}
+            title={projects.length === 0 ? 'No projects yet' : 'No matching projects'}
+            description={
+              projects.length === 0
+                ? 'Create your first project to organize tasks and milestones.'
+                : 'Try changing the status filter.'
+            }
+            actionLabel={projects.length === 0 ? 'New Project' : 'Reset Filter'}
+            onAction={() => (projects.length === 0 ? openDialog() : setFilter('All'))}
+          />
+        )
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((project) => (

@@ -35,6 +35,9 @@ const DeveloperPage = lazy(() =>
 const NotFoundPage = lazy(() =>
   import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
 )
+const SpanPage = lazy(() =>
+  import('@/pages/SpanPage').then((m) => ({ default: m.SpanPage }))
+)
 
 function PageFallback() {
   return (
@@ -56,6 +59,7 @@ export function App() {
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/span" element={<SpanPage />} />
               <Route
                 path="/onboarding"
                 element={

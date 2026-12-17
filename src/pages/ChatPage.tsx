@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   AlertCircle,
@@ -51,6 +51,8 @@ import { DEMO_CHANNELS, DEMO_MESSAGES } from '@/data/mockData'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { StarterKitEmptyState } from '@/features/onboarding/StarterKitEmptyState'
+import { useStarterKitAction } from '@/features/onboarding/useStarterKitAction'
 import { ConvertMessageToTaskModal } from '@/features/tasks/ConvertMessageToTaskModal'
 import { cn } from '@/lib/utils'
 
@@ -83,6 +85,20 @@ export function ChatPage() {
   const [conversations, setConversations] = useState<DirectConversationSummary[]>([])
   const [activeTarget, setActiveTarget] = useState<ActiveTarget>(null)
   const [messages, setMessages] = useState<UiMessage[]>([])
+
+  const reloadChannels = useCallback(async () => {
+    if (!isConfigured || !supabase || !user || !activeWorkspace) return
+    const chRes = await fetchWorkspaceChannels(supabase, activeWorkspace.id)
+    if (!chRes.error) {
+      setChannels(chRes.data)
+      if (chRes.data.length > 0) {
+        setActiveTarget((prev) => prev ?? { type: 'channel', id: chRes.data[0].id })
+      }
+    }
+  }, [isConfigured, user, activeWorkspace])
+
+  const { run: runStarterKit, applying: applyingStarterKit, error: starterKitError } =
+    useStarterKitAction(reloadChannels)
 
   const [loadingSidebar, setLoadingSidebar] = useState(true)
   const [loadingMessages, setLoadingMessages] = useState(false)
@@ -887,13 +903,21 @@ export function ChatPage() {
               Loading messages...
             </div>
           ) : !activeTarget ? (
-            <EmptyState
-              icon={Hash}
-              title="No conversation selected"
-              description="Create a channel or start a direct message to collaborate with your team."
-              actionLabel="Create Channel"
-              onAction={() => setShowCreateModal(true)}
-            />
+            channels.length === 0 && activeWorkspace && isConfigured ? (
+              <StarterKitEmptyState
+                onApply={runStarterKit}
+                applying={applyingStarterKit}
+                error={starterKitError}
+              />
+            ) : (
+              <EmptyState
+                icon={Hash}
+                title="No conversation selected"
+                description="Create a channel or start a direct message to collaborate with your team."
+                actionLabel="Create Channel"
+                onAction={() => setShowCreateModal(true)}
+              />
+            )
           ) : topLevelMessages.length === 0 ? (
             <EmptyState
               icon={MessageSquare}

@@ -31,6 +31,7 @@ export function DeveloperPage() {
   const [submitting, setSubmitting] = useState(false)
   const [newPlaintextKey, setNewPlaintextKey] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [showPlaceholderModal, setShowPlaceholderModal] = useState(false)
 
   const isManager = canManageWorkspace(activeWorkspace?.role ?? null)
 
@@ -117,13 +118,45 @@ export function DeveloperPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-slate-900">Developer Portal (/v1 API)</h1>
-        <p className="text-sm text-slate-500">
-          Manage hashed API keys and permission scopes for {activeWorkspace?.name ?? 'your workspace'}
-        </p>
+    <div className="mx-auto max-w-4xl space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">Developer Portal (/v1 API)</h1>
+          <p className="text-sm text-slate-500">
+            Manage hashed API keys and permission scopes for {activeWorkspace?.name ?? 'your workspace'}
+          </p>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => setShowPlaceholderModal(true)}
+        >
+          Generate API Key
+        </Button>
       </div>
+
+      {showPlaceholderModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Generate API Key"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+        >
+          <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl">
+            <h2 className="text-base font-semibold text-slate-900">Generate API Key</h2>
+            <p className="mt-2 text-xs text-slate-600">
+              {isManager
+                ? 'API keys are not connected yet.'
+                : 'Only workspace Owners and Admins can generate API keys.'}
+            </p>
+            <div className="mt-4 flex justify-end">
+              <Button type="button" size="sm" onClick={() => setShowPlaceholderModal(false)}>
+                Close
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {!isConfigured && (
         <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">

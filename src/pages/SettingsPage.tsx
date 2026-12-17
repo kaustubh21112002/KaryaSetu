@@ -15,17 +15,19 @@ import {
 } from '@/features/workspaces/workspacePermissions'
 
 export function SettingsPage() {
-  const { user } = useAuth()
+  const { user, profile, updateProfileName } = useAuth()
   const {
     activeWorkspace,
     members,
     invitations,
+    createWorkspace,
     updateWorkspaceName,
     inviteMember,
     updateMemberRole,
     removeMember,
   } = useWorkspace()
 
+  const [displayName, setDisplayName] = useState(profile?.full_name ?? '')
   const [wsName, setWsName] = useState(activeWorkspace?.name ?? '')
   const [inviteEmail, setInviteEmail] = useState('')
   const [inviteRole, setInviteRole] = useState<Exclude<WorkspaceRole, 'owner'>>('member')
@@ -34,6 +36,15 @@ export function SettingsPage() {
 
   const currentRole = activeWorkspace?.role ?? null
   const isManager = canManageWorkspace(currentRole)
+
+  const handleSaveDisplayName = async (e: FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    setFeedback(null)
+    const { error: err } = await updateProfileName(displayName)
+    if (err) setError(err)
+    else setFeedback('Display name updated.')
+  }
 
   const handleSaveName = async (e: FormEvent) => {
     e.preventDefault()
@@ -77,8 +88,35 @@ export function SettingsPage() {
         </div>
       )}
 
-      {/* Workspace Details */}
+      {/* Profile Details */}
       <Card>
+        <CardHeader>
+          <CardTitle>Your Profile</CardTitle>
+          <CardDescription>Update how your name appears across the workspace</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSaveDisplayName} className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="settings-display-name" className="text-sm font-medium text-slate-700">
+                Display Name
+              </label>
+              <Input
+                id="settings-display-name"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder="Enter your full name"
+              />
+            </div>
+            <Button type="submit" size="sm">
+              Save Display Name
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      {/* Workspace Details */}
+      {activeWorkspace ? (
+        <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
@@ -103,14 +141,48 @@ export function SettingsPage() {
                 disabled={!isManager}
               />
             </div>
-            {isManager && (
-              <Button type="submit" size="sm">
-                Save Changes
-              </Button>
-            )}
+            <Button type="submit" size="sm" disabled={!isManager}>
+              Save Workspace Name
+            </Button>
           </form>
         </CardContent>
       </Card>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle>Create Workspace</CardTitle>
+            <CardDescription>You do not have an active workspace yet.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault()
+                setError(null)
+                setFeedback(null)
+                const { error: err } = await createWorkspace(wsName)
+                if (err) setError(err)
+                else setFeedback('Workspace created.')
+              }}
+              className="space-y-4"
+            >
+              <div className="space-y-1.5">
+                <label htmlFor="settings-create-ws" className="text-sm font-medium text-slate-700">
+                  Workspace Name
+                </label>
+                <Input
+                  id="settings-create-ws"
+                  value={wsName}
+                  onChange={(e) => setWsName(e.target.value)}
+                  placeholder="Enter workspace name"
+                />
+              </div>
+              <Button type="submit" size="sm">
+                Create workspace
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Invite Member */}
       {canInviteMembers(currentRole) && (

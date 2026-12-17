@@ -1,0 +1,24 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "karyasetu-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-03",
+  "vars": {
+    "API_VERSION": "v1",
+    "ALLOWED_ORIGINS": "http://localhost:5173"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "RATE_LIMITER",
+        "class_name": "RateLimiterDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["RateLimiterDO"]
+    }
+  ]
+}

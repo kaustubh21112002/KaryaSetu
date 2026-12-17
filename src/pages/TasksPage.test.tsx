@@ -29,10 +29,17 @@ vi.mock('@/features/workspaces/WorkspaceContext', () => ({
 }))
 
 vi.mock('@/features/projects/projectTaskService', () => ({
+  isValidUuid: () => true,
   fetchWorkspaceTasks: (...args: unknown[]) => mockFetchTasks(...args),
   fetchWorkspaceProjects: (...args: unknown[]) => mockFetchProjects(...args),
   createWorkspaceTask: (...args: unknown[]) => mockCreateTask(...args),
   updateWorkspaceTaskStatus: vi.fn(),
+}))
+
+vi.mock('@/features/tasks/taskApprovalService', () => ({
+  fetchWorkspaceApprovals: vi.fn().mockResolvedValue({ data: [], error: null }),
+  requestTaskApproval: vi.fn().mockResolvedValue({ data: null, error: null }),
+  decideTaskApproval: vi.fn().mockResolvedValue({ data: null, error: null }),
 }))
 
 function renderTasksPage() {

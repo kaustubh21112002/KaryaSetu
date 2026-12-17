@@ -6,15 +6,18 @@ import type { Project } from '@/types'
 
 interface ProjectProgressCardProps {
   projects: Project[]
+  isDemo?: boolean
 }
 
-export function ProjectProgressCard({ projects }: ProjectProgressCardProps) {
+export function ProjectProgressCard({ projects, isDemo = false }: ProjectProgressCardProps) {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
           <CardTitle>Project Progress</CardTitle>
-          <CardDescription>Active delivery status (Sample)</CardDescription>
+          <CardDescription>
+            Active delivery status{isDemo ? ' (Sample)' : ''}
+          </CardDescription>
         </div>
         <Link
           to="/app/projects"

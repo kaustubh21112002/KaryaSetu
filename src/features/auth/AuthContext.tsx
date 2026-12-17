@@ -9,9 +9,11 @@ interface AuthContextValue {
   loading: boolean
   isConfigured: boolean
   signIn: (email: string, password: string) => Promise<{ error: string | null }>
+  signInWithGoogle: () => Promise<{ error: string | null }>
   signUp: (fullName: string, email: string, password: string) => Promise<{ error: string | null; needsVerification: boolean }>
   signOut: () => Promise<void>
   sendPasswordReset: (email: string) => Promise<{ error: string | null }>
+  updateProfileName: (fullName: string) => Promise<{ error: string | null }>
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
@@ -89,6 +91,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: error ? error.message : null }
   }
 
+  const signInWithGoogle = async () => {
+    if (!supabase) return { error: 'Supabase is not configured.' }
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/app` },
+    })
+    return { error: error ? error.message : null }
+  }
+
   const signUp = async (fullName: string, email: string, password: string) => {
     if (!supabase) {
       return {
@@ -133,6 +144,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { error: error ? error.message : null }
   }
 
+  const updateProfileName = async (fullName: string) => {
+    const trimmed = fullName.trim()
+    if (!trimmed) return { error: 'Display name cannot be empty.' }
+    if (!supabase || !user) return { error: 'You must be signed in to update your profile.' }
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ full_name: trimmed })
+      .eq('id', user.id)
+      .select()
+      .single()
+    if (error) return { error: error.message }
+    if (data) setProfile(data as DatabaseProfile)
+    return { error: null }
+  }
+
   return (
     <AuthContext.Provider
       value={{
@@ -142,9 +168,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         isConfigured: isSupabaseConfigured,
         signIn,
+        signInWithGoogle,
         signUp,
         signOut,
         sendPasswordReset,
+        updateProfileName,
       }}
     >
       {children}
