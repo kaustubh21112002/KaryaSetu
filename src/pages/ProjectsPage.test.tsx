@@ -46,7 +46,7 @@ describe('ProjectsPage states, workspace isolation & New Project dialog', () => 
     mockFetchProjects.mockResolvedValue({ data: [], error: null })
     render(<ProjectsPage />)
     await waitFor(() => {
-      expect(screen.getByText(/No projects yet/i)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Load Indian SME Starter Kit' })).toBeInTheDocument()
     })
     expect(screen.queryByText(/Merchant Dashboard v2/i)).not.toBeInTheDocument()
   })
@@ -118,7 +118,7 @@ describe('ProjectsPage states, workspace isolation & New Project dialog', () => 
     render(<ProjectsPage />)
 
     await waitFor(() => {
-      expect(screen.getByText(/No projects yet/i)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Load Indian SME Starter Kit' })).toBeInTheDocument()
     })
 
     fireEvent.click(screen.getAllByRole('button', { name: /New Project/i })[0])
@@ -148,7 +148,7 @@ describe('ProjectsPage states, workspace isolation & New Project dialog', () => 
 
     render(<ProjectsPage />)
     await waitFor(() => {
-      expect(screen.getByText(/No projects yet/i)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Load Indian SME Starter Kit' })).toBeInTheDocument()
     })
 
     fireEvent.click(screen.getAllByRole('button', { name: /New Project/i })[0])
@@ -169,7 +169,7 @@ describe('ProjectsPage states, workspace isolation & New Project dialog', () => 
 
     render(<ProjectsPage />)
     await waitFor(() => {
-      expect(screen.getByText(/No projects yet/i)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Load Indian SME Starter Kit' })).toBeInTheDocument()
     })
 
     fireEvent.click(screen.getAllByRole('button', { name: /New Project/i })[0])

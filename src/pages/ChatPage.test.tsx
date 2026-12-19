@@ -12,11 +12,13 @@ const mockFetchMessages = vi.fn()
 const mockSendMessage = vi.fn()
 const mockSendDm = vi.fn()
 const mockSendReply = vi.fn()
+const mockSendTemporaryMessage = vi.fn()
 const mockUpdateOwnMessage = vi.fn()
 const mockDeleteOwnMessage = vi.fn()
 const mockFetchMessageLocation = vi.fn()
 
 let currentWorkspaceId = '11111111-1111-4111-8111-111111111111'
+let mockIsConfigured = true
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {},
@@ -26,7 +28,7 @@ vi.mock('@/lib/supabase', () => ({
 vi.mock('@/features/auth/AuthContext', () => ({
   useAuth: () => ({
     user: { id: 'usr-1', email: 'test@karyasetu.in' },
-    isConfigured: true,
+    isConfigured: mockIsConfigured,
   }),
 }))
 
@@ -46,6 +48,8 @@ vi.mock('@/features/messaging/messagingService', () => ({
   fetchWorkspaceDirectConversations: (...args: unknown[]) => mockFetchDms(...args),
   startDirectConversation: (...args: unknown[]) => mockStartDm(...args),
   fetchConversationMessages: (...args: unknown[]) => mockFetchMessages(...args),
+  ALLOWED_EXPIRY_HOURS: [1, 24, 168],
+  sendTemporaryMessage: (...args: unknown[]) => mockSendTemporaryMessage(...args),
   sendChannelMessage: (...args: unknown[]) => mockSendMessage(...args),
   sendDirectMessage: (...args: unknown[]) => mockSendDm(...args),
   sendThreadReply: (...args: unknown[]) => mockSendReply(...args),
@@ -374,5 +378,108 @@ describe('ChatPage channels & messaging', () => {
     await waitFor(() => {
       expect(screen.getByText(/Source message not found or inaccessible/i)).toBeInTheDocument()
     })
+  })
+
+  it('calls sendTemporaryMessage with expiresInHours 1 when 1-hour expiry is selected', async () => {
+    mockIsConfigured = true
+    mockFetchChannels.mockResolvedValue({
+      data: [{ id: 'ch-1', workspaceId: currentWorkspaceId, name: 'general', description: '', isPrivate: false }],
+      error: null,
+    })
+    mockFetchDms.mockResolvedValue({ data: [], error: null })
+    mockFetchMessages.mockResolvedValue({ data: [], error: null })
+    mockSendTemporaryMessage.mockResolvedValue({
+      data: {
+        id: 'm-temp',
+        workspaceId: currentWorkspaceId,
+        channelId: 'ch-1',
+        conversationId: null,
+        parentMessageId: null,
+        senderId: 'usr-1',
+        content: 'Temp note',
+        isEdited: false,
+        createdAt: new Date().toISOString(),
+      },
+      error: null,
+    })
+
+    render(
+      <MemoryRouter>
+        <ChatPage />
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Temporary message expiry')).toBeEnabled()
+    })
+    fireEvent.change(screen.getByLabelText('Temporary message expiry'), { target: { value: '1' } })
+    fireEvent.change(screen.getByLabelText('Message input'), { target: { value: 'Temp note' } })
+    fireEvent.click(screen.getByLabelText('Send message'))
+
+    await waitFor(() => {
+      expect(mockSendTemporaryMessage).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ expiresInHours: 1, content: 'Temp note' })
+      )
+    })
+    expect(mockSendMessage).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Temporary message expiry')).toHaveValue('')
+  })
+
+  it('calls sendChannelMessage and not sendTemporaryMessage when no expiry is selected', async () => {
+    mockIsConfigured = true
+    mockFetchChannels.mockResolvedValue({
+      data: [{ id: 'ch-1', workspaceId: currentWorkspaceId, name: 'general', description: '', isPrivate: false }],
+      error: null,
+    })
+    mockFetchDms.mockResolvedValue({ data: [], error: null })
+    mockFetchMessages.mockResolvedValue({ data: [], error: null })
+    mockSendMessage.mockResolvedValue({
+      data: {
+        id: 'm-perm',
+        workspaceId: currentWorkspaceId,
+        channelId: 'ch-1',
+        conversationId: null,
+        parentMessageId: null,
+        senderId: 'usr-1',
+        content: 'Regular note',
+        isEdited: false,
+        createdAt: new Date().toISOString(),
+      },
+      error: null,
+    })
+
+    render(
+      <MemoryRouter>
+        <ChatPage />
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Message input')).toBeEnabled()
+    })
+    fireEvent.change(screen.getByLabelText('Message input'), { target: { value: 'Regular note' } })
+    fireEvent.click(screen.getByLabelText('Send message'))
+
+    await waitFor(() => {
+      expect(mockSendMessage).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ content: 'Regular note' })
+      )
+    })
+    expect(mockSendTemporaryMessage).not.toHaveBeenCalled()
+  })
+
+  it('disables Files button and shows "Available after sign in." in demo mode', () => {
+    mockIsConfigured = false
+    render(
+      <MemoryRouter>
+        <ChatPage />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole('button', { name: 'Files' })).toBeDisabled()
+    expect(screen.getAllByText('Available after sign in.').length).toBeGreaterThanOrEqual(1)
+    mockIsConfigured = true
   })
 })

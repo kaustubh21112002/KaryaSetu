@@ -35,6 +35,7 @@ import {
   getAttachmentSignedUrl,
   sendChannelMessage,
   sendDirectMessage,
+  sendTemporaryMessage,
   sendThreadReply,
   startDirectConversation,
   subscribeToConversationRealtime,
@@ -43,6 +44,7 @@ import {
   uploadMessageAttachment,
   validateAttachmentFile,
   type DirectConversationSummary,
+  type ExpiryHours,
   type MessageAttachmentItem,
   type RealtimeConnectionStatus,
   type WorkspaceChannel,
@@ -51,6 +53,7 @@ import { DEMO_CHANNELS, DEMO_MESSAGES } from '@/data/mockData'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { ConversationAttachments, TemporaryMessageControl } from '@/features/chat-extras'
 import { StarterKitEmptyState } from '@/features/onboarding/StarterKitEmptyState'
 import { useStarterKitAction } from '@/features/onboarding/useStarterKitAction'
 import { ConvertMessageToTaskModal } from '@/features/tasks/ConvertMessageToTaskModal'
@@ -108,6 +111,8 @@ export function ChatPage() {
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [expiryHours, setExpiryHours] = useState<ExpiryHours | null>(null)
+  const [showFiles, setShowFiles] = useState(false)
   const [pickerMessageId, setPickerMessageId] = useState<string | null>(null)
 
   // Edit & Delete state
@@ -492,7 +497,52 @@ export function ChatPage() {
     }
 
     setSending(true)
-    if (activeTarget.type === 'channel') {
+    if (expiryHours !== null) {
+      const { data, error: sendErr } = await sendTemporaryMessage(supabase, {
+        workspaceId: activeWorkspace.id,
+        senderId: user.id,
+        channelId: activeTarget.type === 'channel' ? activeTarget.id : undefined,
+        conversationId: activeTarget.type === 'dm' ? activeTarget.id : undefined,
+        content: clean,
+        expiresInHours: expiryHours,
+      })
+      setSending(false)
+      if (sendErr) {
+        setError(sendErr)
+        return
+      }
+      if (data) {
+        let uploadedAttachment: MessageAttachmentItem | null = null
+        if (selectedFile) {
+          const { data: attData, error: attErr } = await uploadMessageAttachment(supabase, {
+            workspaceId: activeWorkspace.id,
+            messageId: data.id,
+            file: selectedFile,
+          })
+          if (attErr) setError(attErr)
+          else uploadedAttachment = attData
+        }
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: data.id,
+            parentMessageId: null,
+            senderId: data.senderId,
+            senderName: 'You',
+            senderInitials: 'ME',
+            content: data.content,
+            timestamp: new Date(data.createdAt).toLocaleTimeString([], {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+            attachments: uploadedAttachment ? [uploadedAttachment] : [],
+          },
+        ])
+        setDraft('')
+        setSelectedFile(null)
+        setExpiryHours(null)
+      }
+    } else if (activeTarget.type === 'channel') {
       const { data, error: sendErr } = await sendChannelMessage(supabase, {
         workspaceId: activeWorkspace.id,
         channelId: activeTarget.id,
@@ -869,25 +919,47 @@ export function ChatPage() {
               )}
             </div>
           </div>
-          {realtimeStatus !== 'idle' && (
-            <span
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium',
-                realtimeStatus === 'connected'
-                  ? 'bg-teal-50 text-teal-700'
-                  : 'bg-amber-50 text-amber-700'
-              )}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={!activeTarget || !isConfigured}
+              onClick={() => setShowFiles((prev) => !prev)}
+              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
+              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+              Files
+            </button>
+            {!isConfigured && (
+              <span className="text-[11px] text-slate-400">Available after sign in.</span>
+            )}
+            {realtimeStatus !== 'idle' && (
               <span
                 className={cn(
-                  'h-1.5 w-1.5 rounded-full',
-                  realtimeStatus === 'connected' ? 'bg-teal-500' : 'bg-amber-500 animate-pulse'
+                  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium',
+                  realtimeStatus === 'connected'
+                    ? 'bg-teal-50 text-teal-700'
+                    : 'bg-amber-50 text-amber-700'
                 )}
-              />
-              {realtimeStatus === 'connected' ? 'Connected' : 'Reconnecting'}
-            </span>
-          )}
+              >
+                <span
+                  className={cn(
+                    'h-1.5 w-1.5 rounded-full',
+                    realtimeStatus === 'connected' ? 'bg-teal-500' : 'bg-amber-500 animate-pulse'
+                  )}
+                />
+                {realtimeStatus === 'connected' ? 'Connected' : 'Reconnecting'}
+              </span>
+            )}
+          </div>
         </div>
+        {showFiles && isConfigured && activeWorkspace && activeTarget && (
+          <ConversationAttachments
+            client={supabase}
+            workspaceId={activeWorkspace.id}
+            channelId={activeTarget.type === 'channel' ? activeTarget.id : undefined}
+            conversationId={activeTarget.type === 'dm' ? activeTarget.id : undefined}
+          />
+        )}
 
         {error && (
           <div className="mx-5 mt-3 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
@@ -1186,6 +1258,11 @@ export function ChatPage() {
             aria-label="Message input"
             className="flex-1 resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-50"
           />
+          <TemporaryMessageControl
+            value={expiryHours}
+            onChange={setExpiryHours}
+            disabled={!isConfigured || !activeTarget}
+          />
           <Button
             type="submit"
             size="icon"
@@ -1195,6 +1272,11 @@ export function ChatPage() {
             <Send className="h-4 w-4" />
           </Button>
           </form>
+          {selectedFile && (
+            <p className="mt-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+              Do not upload ID documents or bank details unless needed.
+            </p>
+          )}
         </div>
       </div>
 

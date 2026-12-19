@@ -3,8 +3,11 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   fetchConversationMessages,
   getAttachmentSignedUrl,
+  getAttachmentUrl,
   MAX_ATTACHMENT_BYTES,
   sendDirectMessage,
+  sendTemporaryMessage,
+  shareMessage,
   startDirectConversation,
   toggleMessageReaction,
   validateAttachmentFile,
@@ -113,5 +116,161 @@ describe('messagingService', () => {
     const denied = await getAttachmentSignedUrl(unauthorizedClient, 'ws-other/m2/secret.pdf')
     expect(denied.url).toBeNull()
     expect(denied.error).toBe('Not authorized to access this attachment.')
+  })
+
+  it('sendTemporaryMessage rejects expiresInHours of 2 before calling the client', async () => {
+    const fromSpy = vi.fn()
+    const client = { from: fromSpy } as unknown as SupabaseClient
+
+    const res = await sendTemporaryMessage(client, {
+      workspaceId: 'ws-1',
+      senderId: 'user-1',
+      channelId: 'ch-1',
+      content: 'Secret note',
+      expiresInHours: 2,
+    })
+
+    expect(res.data).toBeNull()
+    expect(res.error).toBe('Expiry must be 1, 24, or 168 hours.')
+    expect(fromSpy).not.toHaveBeenCalled()
+  })
+
+  it('sendTemporaryMessage sets is_temporary true and expires_at within +/-5s', async () => {
+    let insertedPayload: Record<string, unknown> | null = null
+    const client = {
+      from: vi.fn(() => ({
+        insert: vi.fn((payload: Record<string, unknown>) => {
+          insertedPayload = payload
+          return {
+            select: vi.fn().mockReturnValue({
+              single: vi.fn().mockResolvedValue({
+                data: {
+                  id: 'm-temp',
+                  workspace_id: 'ws-1',
+                  channel_id: 'ch-1',
+                  conversation_id: null,
+                  parent_message_id: null,
+                  sender_id: 'user-1',
+                  content: 'Hello',
+                  is_edited: false,
+                  created_at: new Date().toISOString(),
+                },
+                error: null,
+              }),
+            }),
+          }
+        }),
+      })),
+    } as unknown as SupabaseClient
+
+    const before = Date.now()
+    const res = await sendTemporaryMessage(client, {
+      workspaceId: 'ws-1',
+      senderId: 'user-1',
+      channelId: 'ch-1',
+      content: 'Hello',
+      expiresInHours: 24,
+    })
+    expect(res.error).toBeNull()
+    expect(insertedPayload).not.toBeNull()
+    expect(insertedPayload!.is_temporary).toBe(true)
+    const actualMs = new Date(insertedPayload!.expires_at as string).getTime()
+    const expectedMs = before + 24 * 60 * 60 * 1000
+    expect(Math.abs(actualMs - expectedMs)).toBeLessThanOrEqual(5000)
+  })
+
+  it('shareMessage rejects a target in another workspace and does not call insert', async () => {
+    const insertSpy = vi.fn()
+    const client = {
+      from: vi.fn(() => ({
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        maybeSingle: vi.fn().mockResolvedValue({
+          data: { id: 'm-1', workspace_id: 'ws-A', content: 'Copied text' },
+          error: null,
+        }),
+        insert: insertSpy,
+      })),
+    } as unknown as SupabaseClient
+
+    const res = await shareMessage(client, {
+      sourceMessageId: 'm-1',
+      senderId: 'user-1',
+      targetWorkspaceId: 'ws-B',
+      targetChannelId: 'ch-2',
+    })
+
+    expect(res.data).toBeNull()
+    expect(res.error).toBe('Cannot share outside this workspace.')
+    expect(insertSpy).not.toHaveBeenCalled()
+  })
+
+  it('shareMessage does not copy expires_at into the new message', async () => {
+    let insertedPayload: Record<string, unknown> | null = null
+    const client = {
+      from: vi.fn(() => ({
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        maybeSingle: vi.fn().mockResolvedValue({
+          data: { id: 'm-1', workspace_id: 'ws-1', content: 'Shared note', expires_at: '2026-12-20T00:00:00Z' },
+          error: null,
+        }),
+        insert: vi.fn((payload: Record<string, unknown>) => {
+          insertedPayload = payload
+          return {
+            select: vi.fn().mockReturnValue({
+              single: vi.fn().mockResolvedValue({
+                data: {
+                  id: 'm-shared',
+                  workspace_id: 'ws-1',
+                  channel_id: 'ch-2',
+                  conversation_id: null,
+                  parent_message_id: null,
+                  sender_id: 'user-1',
+                  content: 'Shared note',
+                  is_edited: false,
+                  created_at: new Date().toISOString(),
+                },
+                error: null,
+              }),
+            }),
+          }
+        }),
+      })),
+    } as unknown as SupabaseClient
+
+    const res = await shareMessage(client, {
+      sourceMessageId: 'm-1',
+      senderId: 'user-1',
+      targetWorkspaceId: 'ws-1',
+      targetChannelId: 'ch-2',
+    })
+
+    expect(res.error).toBeNull()
+    expect(insertedPayload).not.toBeNull()
+    expect(insertedPayload!.is_temporary).toBe(false)
+    expect(insertedPayload!.forwarded_from).toBe('m-1')
+    expect('expires_at' in insertedPayload!).toBe(false)
+  })
+
+  it('getAttachmentUrl does not call createSignedUrl when attachment row is missing', async () => {
+    const createSignedUrlSpy = vi.fn()
+    const client = {
+      from: vi.fn(() => ({
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+      })),
+      storage: {
+        from: vi.fn(() => ({
+          createSignedUrl: createSignedUrlSpy,
+        })),
+      },
+    } as unknown as SupabaseClient
+
+    const res = await getAttachmentUrl(client, 'missing-att')
+    expect(res.url).toBeNull()
+    expect(res.error).toBe('Attachment not found.')
+    expect(createSignedUrlSpy).not.toHaveBeenCalled()
   })
 })

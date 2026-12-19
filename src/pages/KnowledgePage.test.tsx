@@ -60,7 +60,7 @@ describe('KnowledgePage tree, editor & persistence', () => {
     mockFetchPages.mockResolvedValue({ data: [], error: null })
     render(<KnowledgePage />)
     await waitFor(() => {
-      expect(screen.getByText(/No pages yet/i)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Load Indian SME Starter Kit' })).toBeInTheDocument()
     })
   })
 
