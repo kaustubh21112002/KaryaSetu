@@ -51,6 +51,7 @@ import { DEMO_CHANNELS, DEMO_MESSAGES } from '@/data/mockData'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { ConversationAttachments } from '@/features/chat-extras'
 import { StarterKitEmptyState } from '@/features/onboarding/StarterKitEmptyState'
 import { useStarterKitAction } from '@/features/onboarding/useStarterKitAction'
 import { ConvertMessageToTaskModal } from '@/features/tasks/ConvertMessageToTaskModal'
@@ -888,6 +889,15 @@ export function ChatPage() {
             </span>
           )}
         </div>
+        {activeWorkspace && activeTarget && (
+          <ConversationAttachments
+            client={supabase}
+            workspaceId={activeWorkspace.id}
+            channelId={activeTarget.type === 'channel' ? activeTarget.id : undefined}
+            conversationId={activeTarget.type === 'dm' ? activeTarget.id : undefined}
+            disabled={!isConfigured}
+          />
+        )}
 
         {error && (
           <div className="mx-5 mt-3 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
