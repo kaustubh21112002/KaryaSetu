@@ -652,8 +652,10 @@ export async function sendTemporaryMessage(
   if (!input.workspaceId || !input.senderId) {
     return { data: null, error: 'Workspace and sender authentication are required.' }
   }
-  if (!input.channelId && !input.conversationId) {
-    return { data: null, error: 'Channel ID or Conversation ID is required.' }
+  const hasChannel = Boolean(input.channelId)
+  const hasConversation = Boolean(input.conversationId)
+  if (hasChannel === hasConversation) {
+    return { data: null, error: 'Specify exactly one of channelId or conversationId.' }
   }
 
   const expiresAt = new Date(Date.now() + input.expiresInHours * 60 * 60 * 1000).toISOString()
@@ -701,8 +703,10 @@ export async function shareMessage(
   if (!input.sourceMessageId || !input.senderId || !input.targetWorkspaceId) {
     return { data: null, error: 'Source message, sender, and target workspace are required.' }
   }
-  if (!input.targetChannelId && !input.targetConversationId) {
-    return { data: null, error: 'Target channel or conversation is required.' }
+  const hasChannel = Boolean(input.targetChannelId)
+  const hasConversation = Boolean(input.targetConversationId)
+  if (hasChannel === hasConversation) {
+    return { data: null, error: 'Specify exactly one of targetChannelId or targetConversationId.' }
   }
 
   const { data: source, error: srcErr } = await client
@@ -714,7 +718,7 @@ export async function shareMessage(
   if (srcErr) return { data: null, error: srcErr.message }
   if (!source) return { data: null, error: 'Source message not found or not accessible.' }
   if (source.workspace_id !== input.targetWorkspaceId) {
-    return { data: null, error: 'Cannot share a message to a different workspace.' }
+    return { data: null, error: 'Cannot share outside this workspace.' }
   }
 
   const { data, error } = await client
@@ -726,6 +730,7 @@ export async function shareMessage(
       sender_id: input.senderId,
       content: source.content as string,
       forwarded_from: source.id as string,
+      is_temporary: false,
     })
     .select('id, workspace_id, channel_id, conversation_id, parent_message_id, sender_id, content, is_edited, created_at')
     .single()
@@ -749,25 +754,63 @@ export async function shareMessage(
 
 export async function getAttachmentUrl(
   client: SupabaseClient,
-  filePath: string
+  attachmentId: string
 ): Promise<{ url: string | null; error: string | null }> {
-  if (!filePath) return { url: null, error: 'File path is required.' }
+  if (!attachmentId) return { url: null, error: 'Attachment ID is required.' }
 
-  // Verify authorization via message_attachments RLS before issuing signed URL
   const { data: att, error: authErr } = await client
     .from('message_attachments')
-    .select('id')
-    .eq('file_path', filePath)
+    .select('id, file_path')
+    .eq('id', attachmentId)
     .maybeSingle()
 
   if (authErr) return { url: null, error: authErr.message }
-  if (!att) return { url: null, error: 'Not authorized to access this attachment.' }
+  if (!att?.file_path) return { url: null, error: 'Attachment not found.' }
 
   const { data, error } = await client.storage
     .from('chat-attachments')
-    .createSignedUrl(filePath, 300)
+    .createSignedUrl(att.file_path as string, 60)
   if (error || !data?.signedUrl) {
     return { url: null, error: error?.message ?? 'Failed to generate download link.' }
   }
   return { url: data.signedUrl, error: null }
+}
+
+export async function listConversationAttachments(
+  client: SupabaseClient,
+  conversationRef: { workspaceId: string; channelId?: string; conversationId?: string }
+): Promise<{ data: MessageAttachmentItem[]; error: string | null }> {
+  if (!conversationRef.workspaceId) {
+    return { data: [], error: 'Workspace ID is required.' }
+  }
+  if (!conversationRef.channelId && !conversationRef.conversationId) {
+    return { data: [], error: 'Channel ID or Conversation ID is required.' }
+  }
+
+  let query = client
+    .from('message_attachments')
+    .select('id, message_id, workspace_id, file_path, file_name, mime_type, size_bytes, messages!inner ( channel_id, conversation_id )')
+    .eq('workspace_id', conversationRef.workspaceId)
+
+  if (conversationRef.channelId) {
+    query = query.eq('messages.channel_id', conversationRef.channelId)
+  } else if (conversationRef.conversationId) {
+    query = query.eq('messages.conversation_id', conversationRef.conversationId)
+  }
+
+  const { data, error } = await query
+  if (error) return { data: [], error: error.message }
+
+  return {
+    data: (data ?? []).map((a: Record<string, unknown>) => ({
+      id: a.id as string,
+      messageId: a.message_id as string,
+      workspaceId: a.workspace_id as string,
+      filePath: a.file_path as string,
+      fileName: a.file_name as string,
+      mimeType: a.mime_type as string,
+      sizeBytes: Number(a.size_bytes ?? 0),
+    })),
+    error: null,
+  }
 }
