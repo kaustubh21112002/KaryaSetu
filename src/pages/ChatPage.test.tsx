@@ -423,6 +423,7 @@ describe('ChatPage channels & messaging', () => {
       )
     })
     expect(mockSendMessage).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Temporary message expiry')).toHaveValue('')
   })
 
   it('calls sendChannelMessage and not sendTemporaryMessage when no expiry is selected', async () => {
@@ -477,7 +478,7 @@ describe('ChatPage channels & messaging', () => {
       </MemoryRouter>
     )
 
-    expect(screen.getByRole('button', { name: /Files/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Files' })).toBeDisabled()
     expect(screen.getAllByText('Available after sign in.').length).toBeGreaterThanOrEqual(1)
     mockIsConfigured = true
   })
