@@ -629,3 +629,145 @@ export async function startDirectConversation(
   if (error) return { conversationId: null, error: error.message }
   return { conversationId: data as string, error: null }
 }
+
+export const ALLOWED_EXPIRY_HOURS = [1, 24, 168] as const
+export type ExpiryHours = (typeof ALLOWED_EXPIRY_HOURS)[number]
+
+export async function sendTemporaryMessage(
+  client: SupabaseClient,
+  input: {
+    workspaceId: string
+    senderId: string
+    channelId?: string
+    conversationId?: string
+    content: string
+    expiresInHours: number
+  }
+): Promise<{ data: DirectMessageItem | null; error: string | null }> {
+  if (!(ALLOWED_EXPIRY_HOURS as readonly number[]).includes(input.expiresInHours)) {
+    return { data: null, error: 'Expiry must be 1, 24, or 168 hours.' }
+  }
+  const clean = input.content.trim()
+  if (!clean) return { data: null, error: 'Message content cannot be empty.' }
+  if (!input.workspaceId || !input.senderId) {
+    return { data: null, error: 'Workspace and sender authentication are required.' }
+  }
+  if (!input.channelId && !input.conversationId) {
+    return { data: null, error: 'Channel ID or Conversation ID is required.' }
+  }
+
+  const expiresAt = new Date(Date.now() + input.expiresInHours * 60 * 60 * 1000).toISOString()
+  const { data, error } = await client
+    .from('messages')
+    .insert({
+      workspace_id: input.workspaceId,
+      channel_id: input.channelId ?? null,
+      conversation_id: input.conversationId ?? null,
+      sender_id: input.senderId,
+      content: clean,
+      is_temporary: true,
+      expires_at: expiresAt,
+    })
+    .select('id, workspace_id, channel_id, conversation_id, parent_message_id, sender_id, content, is_edited, created_at')
+    .single()
+
+  if (error || !data) return { data: null, error: error?.message ?? 'Failed to send temporary message.' }
+  return {
+    data: {
+      id: data.id as string,
+      workspaceId: data.workspace_id as string,
+      channelId: (data.channel_id as string | null) ?? null,
+      conversationId: (data.conversation_id as string | null) ?? null,
+      parentMessageId: (data.parent_message_id as string | null) ?? null,
+      senderId: data.sender_id as string,
+      content: data.content as string,
+      isEdited: Boolean(data.is_edited),
+      createdAt: data.created_at as string,
+    },
+    error: null,
+  }
+}
+
+export async function shareMessage(
+  client: SupabaseClient,
+  input: {
+    sourceMessageId: string
+    senderId: string
+    targetWorkspaceId: string
+    targetChannelId?: string
+    targetConversationId?: string
+  }
+): Promise<{ data: DirectMessageItem | null; error: string | null }> {
+  if (!input.sourceMessageId || !input.senderId || !input.targetWorkspaceId) {
+    return { data: null, error: 'Source message, sender, and target workspace are required.' }
+  }
+  if (!input.targetChannelId && !input.targetConversationId) {
+    return { data: null, error: 'Target channel or conversation is required.' }
+  }
+
+  const { data: source, error: srcErr } = await client
+    .from('messages')
+    .select('id, workspace_id, content')
+    .eq('id', input.sourceMessageId)
+    .maybeSingle()
+
+  if (srcErr) return { data: null, error: srcErr.message }
+  if (!source) return { data: null, error: 'Source message not found or not accessible.' }
+  if (source.workspace_id !== input.targetWorkspaceId) {
+    return { data: null, error: 'Cannot share a message to a different workspace.' }
+  }
+
+  const { data, error } = await client
+    .from('messages')
+    .insert({
+      workspace_id: input.targetWorkspaceId,
+      channel_id: input.targetChannelId ?? null,
+      conversation_id: input.targetConversationId ?? null,
+      sender_id: input.senderId,
+      content: source.content as string,
+      forwarded_from: source.id as string,
+    })
+    .select('id, workspace_id, channel_id, conversation_id, parent_message_id, sender_id, content, is_edited, created_at')
+    .single()
+
+  if (error || !data) return { data: null, error: error?.message ?? 'Failed to share message.' }
+  return {
+    data: {
+      id: data.id as string,
+      workspaceId: data.workspace_id as string,
+      channelId: (data.channel_id as string | null) ?? null,
+      conversationId: (data.conversation_id as string | null) ?? null,
+      parentMessageId: (data.parent_message_id as string | null) ?? null,
+      senderId: data.sender_id as string,
+      content: data.content as string,
+      isEdited: Boolean(data.is_edited),
+      createdAt: data.created_at as string,
+    },
+    error: null,
+  }
+}
+
+export async function getAttachmentUrl(
+  client: SupabaseClient,
+  filePath: string
+): Promise<{ url: string | null; error: string | null }> {
+  if (!filePath) return { url: null, error: 'File path is required.' }
+
+  // Verify authorization via message_attachments RLS before issuing signed URL
+  const { data: att, error: authErr } = await client
+    .from('message_attachments')
+    .select('id')
+    .eq('file_path', filePath)
+    .maybeSingle()
+
+  if (authErr) return { url: null, error: authErr.message }
+  if (!att) return { url: null, error: 'Not authorized to access this attachment.' }
+
+  const { data, error } = await client.storage
+    .from('chat-attachments')
+    .createSignedUrl(filePath, 300)
+  if (error || !data?.signedUrl) {
+    return { url: null, error: error?.message ?? 'Failed to generate download link.' }
+  }
+  return { url: data.signedUrl, error: null }
+}
