@@ -25,4 +25,8 @@ input:-webkit-autofill:focus {
     background-color: #f8fafc;
     color: #0f172a;
   }
+
+  html.dark body {
+    background-color: #020617;
+  }
 }
