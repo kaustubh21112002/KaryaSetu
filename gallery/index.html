@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KaryaSetu Control Gallery</title>
+  <style>
+    :root {
+      --bg: #e6ebf3;
+      --surface: #e6ebf3;
+      --ink: #253552;
+      --muted: #5a6b87;
+      --accent: #345fec;
+      --amber: #d97706;
+      --shadow-light: #ffffff;
+      --shadow-dark: #c2cce0;
+      --raised: -6px -6px 14px var(--shadow-light), 6px 6px 14px var(--shadow-dark);
+      --raised-sm: -4px -4px 9px var(--shadow-light), 4px 4px 9px var(--shadow-dark);
+      --pressed: inset -3px -3px 7px var(--shadow-light), inset 3px 3px 7px var(--shadow-dark);
+      --track: inset -2px -2px 6px var(--shadow-light), inset 3px 3px 7px var(--shadow-dark);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font);
+      padding: 32px 24px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 32px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 24px;
+    }
+
+    @media (max-width: 960px) {
+      .grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+      }
+    }
+
+    .tile {
+      background: var(--surface);
+      border-radius: 20px;
+      padding: 24px 20px;
+      box-shadow: var(--raised);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      min-height: 180px;
+    }
+
+    .tile-title {
+      margin: 0;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--ink);
+      text-align: center;
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    /* Control 1: Star a thread */
+    .star-btn {
+      width: 56px;
+      height: 56px;
+      border-radius: 999px;
+      border: none;
+      background: var(--surface);
+      box-shadow: var(--raised-sm);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .star-btn:active,
+    .star-btn.is-pressed {
+      box-shadow: var(--pressed);
+    }
+
+    .star-btn:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 4px;
+    }
+
+    .star-icon {
+      width: 24px;
+      height: 24px;
+      display: block;
+    }
+
+    .count-window {
+      width: 2.2ch;
+      height: 1.5rem;
+      overflow: hidden;
+      position: relative;
+      font-size: 1.125rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+
+    .count-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      display: flex;
+      flex-direction: column;
+      will-change: transform;
+    }
+
+    .count-digit {
+      height: 1.5rem;
+      line-height: 1.5rem;
+      text-align: center;
+    }
+
+    /* Control 2: Mute alerts */
+    .mute-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .speaker-icon {
+      width: 20px;
+      height: 20px;
+      color: var(--ink);
+      flex-shrink: 0;
+    }
+
+    .switch-track {
+      position: relative;
+      width: 72px;
+      height: 36px;
+      border-radius: 999px;
+      background: var(--surface);
+      box-shadow: var(--track);
+      cursor: pointer;
+      touch-action: none;
+      user-select: none;
+      border: none;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .switch-track:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 4px;
+    }
+
+    .switch-thumb {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: var(--surface);
+      box-shadow: var(--raised-sm);
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    .state-caption {
+      margin: 0;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>KaryaSetu Control Gallery</h1>
+      <p class="subtitle">Stage 1 · Offline interactive controls (sample state only)</p>
+    </header>
+
+    <section class="grid" aria-label="Interactive controls">
+      <!-- Control 1: Star a thread -->
+      <article class="tile">
+        <h2 class="tile-title">Star a thread</h2>
+        <div class="control-row">
+          <button
+            id="starBtn"
+            class="star-btn"
+            type="button"
+            aria-pressed="false"
+            aria-label="Star thread (23 stars)"
+          >
+            <svg class="star-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                id="starPath"
+                d="M12 2.5l2.92 5.91 6.53.95-4.72 4.6 1.11 6.5L12 17.39l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.5z"
+                fill="rgba(217, 119, 6, 0)"
+                stroke="#5a6b87"
+                stroke-width="2"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+          <div class="count-window" aria-hidden="true">
+            <div id="countTrack" class="count-track">
+              <span class="count-digit">23</span>
+              <span class="count-digit">24</span>
+            </div>
+          </div>
+        </div>
+        <p id="starCaption" class="state-caption">Not starred · 23</p>
+      </article>
+
+      <!-- Control 2: Mute alerts -->
+      <article class="tile">
+        <h2 class="tile-title">Mute alerts</h2>
+        <div class="mute-wrap">
+          <svg class="speaker-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path id="speakerWaves" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            <path id="speakerMute" d="M22 9l-6 6M16 9l6 6" opacity="0"></path>
+          </svg>
+          <button
+            id="muteSwitch"
+            class="switch-track"
+            type="button"
+            role="switch"
+            aria-checked="false"
+            aria-label="Alerts: on"
+          >
+            <span id="muteThumb" class="switch-thumb"></span>
+          </button>
+        </div>
+        <p id="muteCaption" class="state-caption">Alerts: on</p>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const prefersReducedMotion = () => reducedMotionQuery.matches;
+
+      function animateValue(from, to, durationMs, onUpdate, onDone) {
+        if (prefersReducedMotion() || durationMs <= 0) {
+          onUpdate(to);
+          if (onDone) onDone();
+          return { cancel() {} };
+        }
+        let rafId = 0;
+        let cancelled = false;
+        const startTime = performance.now();
+
+        function step(now) {
+          if (cancelled) return;
+          const elapsed = now - startTime;
+          const t = Math.min(1, elapsed / durationMs);
+          const eased = 1 - Math.pow(1 - t, 3);
+          onUpdate(from + (to - from) * eased);
+          if (t < 1) {
+            rafId = requestAnimationFrame(step);
+          } else if (onDone) {
+            onDone();
+          }
+        }
+
+        rafId = requestAnimationFrame(step);
+        return {
+          cancel() {
+            cancelled = true;
+            cancelAnimationFrame(rafId);
+          }
+        };
+      }
+
+      // Control 1: Star a thread (clamped strictly to 23 or 24)
+      const starBtn = document.getElementById('starBtn');
+      const starPath = document.getElementById('starPath');
+      const countTrack = document.getElementById('countTrack');
+      const starCaption = document.getElementById('starCaption');
+
+      let starred = false;
+      let starProgress = 0; // 0 = 23 (unstarred), 1 = 24 (starred)
+      let starAnim = null;
+
+      function renderStar(progress) {
+        starProgress = Math.max(0, Math.min(1, progress));
+        const offsetPx = -starProgress * 24;
+        countTrack.style.transform = 'translate3d(0, ' + offsetPx + 'px, 0)';
+        starPath.setAttribute('fill', 'rgba(217, 119, 6, ' + starProgress.toFixed(3) + ')');
+        starPath.setAttribute('stroke', starProgress > 0.5 ? '#d97706' : '#5a6b87');
+      }
+
+      function toggleStar() {
+        starred = !starred;
+        const count = starred ? 24 : 23;
+        starBtn.setAttribute('aria-pressed', String(starred));
+        starBtn.setAttribute(
+          'aria-label',
+          (starred ? 'Unstar thread (' : 'Star thread (') + count + ' stars)'
+        );
+        starCaption.textContent = (starred ? 'Starred' : 'Not starred') + ' · ' + count;
+
+        if (starAnim) starAnim.cancel();
+        starAnim = animateValue(starProgress, starred ? 1 : 0, 220, renderStar);
+      }
+
+      starBtn.addEventListener('click', toggleStar);
+      starBtn.addEventListener('pointerdown', () => starBtn.classList.add('is-pressed'));
+      starBtn.addEventListener('pointerup', () => starBtn.classList.remove('is-pressed'));
+      starBtn.addEventListener('pointercancel', () => starBtn.classList.remove('is-pressed'));
+      starBtn.addEventListener('pointerleave', () => starBtn.classList.remove('is-pressed'));
+
+      // Control 2: Mute alerts (0 = alerts on, 1 = muted)
+      const muteSwitch = document.getElementById('muteSwitch');
+      const muteThumb = document.getElementById('muteThumb');
+      const speakerWaves = document.getElementById('speakerWaves');
+      const speakerMute = document.getElementById('speakerMute');
+      const muteCaption = document.getElementById('muteCaption');
+
+      const MAX_TRAVEL = 36; // 72 track - 28 thumb - 8 padding
+      let muted = false;
+      let muteProgress = 0; // 0..1
+      let muteAnim = null;
+      let dragging = false;
+      let dragStartX = 0;
+      let dragStartProgress = 0;
+      let didDrag = false;
+
+      function renderMute(progress) {
+        muteProgress = Math.max(0, Math.min(1, progress));
+        muteThumb.style.transform = 'translate3d(' + (muteProgress * MAX_TRAVEL) + 'px, 0, 0)';
+        speakerWaves.setAttribute('opacity', (1 - muteProgress).toFixed(3));
+        speakerMute.setAttribute('opacity', muteProgress.toFixed(3));
+      }
+
+      function commitMute(nextMuted) {
+        muted = nextMuted;
+        const label = muted ? 'Alerts: muted' : 'Alerts: on';
+        muteSwitch.setAttribute('aria-checked', String(muted));
+        muteSwitch.setAttribute('aria-label', label);
+        muteCaption.textContent = label;
+        if (muteAnim) muteAnim.cancel();
+        muteAnim = animateValue(muteProgress, muted ? 1 : 0, 180, renderMute);
+      }
+
+      muteSwitch.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        if (muteAnim) muteAnim.cancel();
+        dragging = true;
+        didDrag = false;
+        dragStartX = e.clientX;
+        dragStartProgress = muteProgress;
+        muteSwitch.setPointerCapture(e.pointerId);
+      });
+
+      muteSwitch.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - dragStartX;
+        if (Math.abs(dx) > 4) didDrag = true;
+        renderMute(dragStartProgress + dx / MAX_TRAVEL);
+      });
+
+      function endDrag(e) {
+        if (!dragging) return;
+        dragging = false;
+        if (muteSwitch.hasPointerCapture(e.pointerId)) {
+          muteSwitch.releasePointerCapture(e.pointerId);
+        }
+        if (didDrag) {
+          commitMute(muteProgress >= 0.5);
+        } else {
+          commitMute(!muted);
+        }
+      }
+
+      muteSwitch.addEventListener('pointerup', endDrag);
+      muteSwitch.addEventListener('pointercancel', endDrag);
+
+      muteSwitch.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.key === ' ') {
+          e.preventDefault();
+          commitMute(!muted);
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          commitMute(!muted);
+        }
+      });
+
+      renderStar(0);
+      renderMute(0);
+    })();
+  </script>
+</body>
+</html>

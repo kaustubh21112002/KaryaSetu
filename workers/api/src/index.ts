@@ -20,6 +20,9 @@ export interface WorkerEnv {
   TWILIO_ACCOUNT_SID?: string
   TWILIO_AUTH_TOKEN?: string
   TWILIO_VERIFY_SERVICE_SID?: string
+  OPENWA_OTP_URL?: string
+  OPENWA_OTP_APP_ID?: string
+  OPENWA_OTP_API_KEY?: string
   CONSENT_HASH_KEY?: string
   RATE_LIMITER?: RateLimiterNamespace
   ALLOWED_ORIGINS?: string

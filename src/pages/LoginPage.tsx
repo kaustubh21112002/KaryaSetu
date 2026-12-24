@@ -33,6 +33,7 @@ export function LoginPage() {
   const [googleLoading, setGoogleLoading] = useState(false)
 
   const apiBase = (import.meta.env.VITE_API_URL as string | undefined) ?? ''
+  const phoneOtpEnabled = import.meta.env.VITE_ENABLE_PHONE_OTP === 'true'
 
   useEffect(() => {
     if (resendSeconds <= 0) return
@@ -264,39 +265,41 @@ export function LoginPage() {
               <div className="flex-grow border-t border-slate-200 dark:border-white/10" />
             </div>
 
-            <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/70">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('email')
-                  setError(null)
-                  setSuccess(null)
-                }}
-                className={`rounded-md py-1.5 text-xs font-medium transition-colors ${
-                  mode === 'email'
-                    ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
-                    : 'text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                Email & Password
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('phone')
-                  setError(null)
-                  setSuccess(null)
-                }}
-                className={`inline-flex items-center justify-center gap-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
-                  mode === 'phone'
-                    ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
-                    : 'text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                <Phone className="h-3 w-3" />
-                Phone OTP
-              </button>
-            </div>
+            {phoneOtpEnabled && (
+              <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/70">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('email')
+                    setError(null)
+                    setSuccess(null)
+                  }}
+                  className={`rounded-md py-1.5 text-xs font-medium transition-colors ${
+                    mode === 'email'
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  Email & Password
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('phone')
+                    setError(null)
+                    setSuccess(null)
+                  }}
+                  className={`inline-flex items-center justify-center gap-1 rounded-md py-1.5 text-xs font-medium transition-colors ${
+                    mode === 'phone'
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  <Phone className="h-3 w-3" />
+                  Phone OTP
+                </button>
+              </div>
+            )}
 
             {mode === 'email' ? (
               <form onSubmit={handleSubmit} className="space-y-4">

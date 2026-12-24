@@ -132,20 +132,40 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       return
     }
 
-    const { data: memData } = await supabase
+    const { data: memData, error: memError } = await supabase
       .from('workspace_members')
-      .select('id, user_id, role, profiles ( full_name, email )')
+      .select('id, user_id, role')
       .eq('workspace_id', wsId)
 
-    if (memData) {
+    if (memError) {
+      console.error('Failed to load workspace members:', memError.message)
+    } else if (memData) {
+      const userIds = memData.map((m: Record<string, unknown>) => m.user_id as string)
+      const profileMap = new Map<string, { full_name?: string }>()
+
+      if (userIds.length > 0) {
+        const { data: profData, error: profError } = await supabase
+          .from('profiles')
+          .select('id, full_name')
+          .in('id', userIds)
+
+        if (profError) {
+          console.error('Failed to load member profiles:', profError.message)
+        } else if (profData) {
+          for (const p of profData as Array<{ id: string; full_name?: string }>) {
+            profileMap.set(p.id, p)
+          }
+        }
+      }
+
       setMembers(
         memData.map((m: Record<string, unknown>) => {
-          const prof = m.profiles as Record<string, string> | null
+          const prof = profileMap.get(m.user_id as string)
           return {
             id: m.id as string,
             userId: m.user_id as string,
             fullName: prof?.full_name || 'Workspace Member',
-            email: prof?.email || '',
+            email: '',
             role: m.role as WorkspaceRole,
           }
         })

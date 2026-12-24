@@ -28,7 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!supabase) return
     const { data, error } = await supabase
       .from('profiles')
-      .select('*')
+      .select('id, full_name, avatar_url, created_at, updated_at')
       .eq('id', authUser.id)
       .maybeSingle()
 
@@ -46,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: authUser.email ?? '',
         full_name: fullName,
       })
-      .select()
+      .select('id, full_name, avatar_url, created_at, updated_at')
       .maybeSingle()
 
     if (inserted) {
@@ -152,7 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .from('profiles')
       .update({ full_name: trimmed })
       .eq('id', user.id)
-      .select()
+      .select('id, full_name, avatar_url, created_at, updated_at')
       .single()
     if (error) return { error: error.message }
     if (data) setProfile(data as DatabaseProfile)

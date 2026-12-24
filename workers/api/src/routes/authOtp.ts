@@ -96,7 +96,45 @@ export async function handleOtpStart(
     return jsonError('RATE_LIMITED', 'Too many OTP requests. Please wait 10 minutes before trying again.', requestId, 429)
   }
 
-  const { TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_VERIFY_SERVICE_SID } = env
+  const {
+    OPENWA_OTP_URL,
+    OPENWA_OTP_APP_ID,
+    OPENWA_OTP_API_KEY,
+    TWILIO_ACCOUNT_SID,
+    TWILIO_AUTH_TOKEN,
+    TWILIO_VERIFY_SERVICE_SID,
+  } = env
+
+  if (OPENWA_OTP_URL && OPENWA_OTP_APP_ID && OPENWA_OTP_API_KEY) {
+    const waBase = OPENWA_OTP_URL.replace(/\/+$/, '')
+    const waPhone = phone.replace(/^\+/, '')
+    try {
+      const waRes = await fetchFn(
+        `${waBase}/api/v1/apps/${encodeURIComponent(OPENWA_OTP_APP_ID)}/send-otp`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': OPENWA_OTP_API_KEY,
+          },
+          body: JSON.stringify({ phone: waPhone }),
+        }
+      )
+      if (!waRes.ok) {
+        console.error('[karyasetu-api] openwa_otp_start_failed', {
+          phone: maskPhoneLast4(phone),
+          status: waRes.status,
+        })
+        return jsonError('OTP_SEND_FAILED', 'Failed to send verification code.', requestId, 502)
+      }
+      console.info('[karyasetu-api] openwa_otp_start_sent', { phone: maskPhoneLast4(phone) })
+      return jsonSuccess({ sent: true }, requestId, 200)
+    } catch {
+      console.error('[karyasetu-api] openwa_otp_start_error', { phone: maskPhoneLast4(phone) })
+      return jsonError('OTP_SERVICE_UNAVAILABLE', 'Phone OTP service is unavailable.', requestId, 503)
+    }
+  }
+
   if (!TWILIO_ACCOUNT_SID || !TWILIO_AUTH_TOKEN || !TWILIO_VERIFY_SERVICE_SID) {
     return jsonError('OTP_SERVICE_UNAVAILABLE', 'Phone OTP service is not configured.', requestId, 503)
   }
@@ -190,6 +228,9 @@ export async function handleOtpCheck(
   }
 
   const {
+    OPENWA_OTP_URL,
+    OPENWA_OTP_APP_ID,
+    OPENWA_OTP_API_KEY,
     TWILIO_ACCOUNT_SID,
     TWILIO_AUTH_TOKEN,
     TWILIO_VERIFY_SERVICE_SID,
@@ -197,40 +238,63 @@ export async function handleOtpCheck(
     SUPABASE_SERVICE_ROLE_KEY,
   } = env
 
-  if (!TWILIO_ACCOUNT_SID || !TWILIO_AUTH_TOKEN || !TWILIO_VERIFY_SERVICE_SID) {
+  const useOpenWa = Boolean(OPENWA_OTP_URL && OPENWA_OTP_APP_ID && OPENWA_OTP_API_KEY)
+  if (!useOpenWa && (!TWILIO_ACCOUNT_SID || !TWILIO_AUTH_TOKEN || !TWILIO_VERIFY_SERVICE_SID)) {
     return jsonError('OTP_SERVICE_UNAVAILABLE', 'Phone OTP service is not configured.', requestId, 503)
   }
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
     return jsonError('AUTH_SERVICE_UNAVAILABLE', 'Authentication service is not configured.', requestId, 503)
   }
 
-  const authHeader = `Basic ${btoa(`${TWILIO_ACCOUNT_SID}:${TWILIO_AUTH_TOKEN}`)}`
-  const form = new URLSearchParams({ To: phone, Code: code })
-
   try {
-    const twilioRes = await fetchFn(
-      `https://verify.twilio.com/v2/Services/${TWILIO_VERIFY_SERVICE_SID}/VerificationCheck`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: authHeader,
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: form.toString(),
+    if (useOpenWa) {
+      const waBase = (OPENWA_OTP_URL as string).replace(/\/+$/, '')
+      const waPhone = phone.replace(/^\+/, '')
+      const waRes = await fetchFn(
+        `${waBase}/api/v1/apps/${encodeURIComponent(OPENWA_OTP_APP_ID as string)}/verify-otp`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': OPENWA_OTP_API_KEY as string,
+          },
+          body: JSON.stringify({ phone: waPhone, otp: code }),
+        }
+      )
+      if (!waRes.ok) {
+        console.error('[karyasetu-api] openwa_otp_check_failed', {
+          phone: maskPhoneLast4(phone),
+          status: waRes.status,
+        })
+        return jsonError('OTP_INVALID_OR_EXPIRED', 'Invalid or expired verification code.', requestId, 401)
       }
-    )
+    } else {
+      const authHeader = `Basic ${btoa(`${TWILIO_ACCOUNT_SID}:${TWILIO_AUTH_TOKEN}`)}`
+      const form = new URLSearchParams({ To: phone, Code: code })
+      const twilioRes = await fetchFn(
+        `https://verify.twilio.com/v2/Services/${TWILIO_VERIFY_SERVICE_SID}/VerificationCheck`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: authHeader,
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: form.toString(),
+        }
+      )
 
-    if (!twilioRes.ok) {
-      console.error('[karyasetu-api] twilio_otp_check_failed', {
-        phone: maskPhoneLast4(phone),
-        status: twilioRes.status,
-      })
-      return jsonError('OTP_INVALID_OR_EXPIRED', 'Invalid or expired verification code.', requestId, 401)
-    }
+      if (!twilioRes.ok) {
+        console.error('[karyasetu-api] twilio_otp_check_failed', {
+          phone: maskPhoneLast4(phone),
+          status: twilioRes.status,
+        })
+        return jsonError('OTP_INVALID_OR_EXPIRED', 'Invalid or expired verification code.', requestId, 401)
+      }
 
-    const twilioData = (await twilioRes.json()) as { status?: string }
-    if (twilioData.status !== 'approved') {
-      return jsonError('OTP_INVALID_OR_EXPIRED', 'Invalid or expired verification code.', requestId, 401)
+      const twilioData = (await twilioRes.json()) as { status?: string }
+      if (twilioData.status !== 'approved') {
+        return jsonError('OTP_INVALID_OR_EXPIRED', 'Invalid or expired verification code.', requestId, 401)
+      }
     }
 
     const supabase = clientFactory(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)

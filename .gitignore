@@ -39,3 +39,6 @@ body.json
 status_before_commit.txt
 
 workers/api/.wrangler/
+
+# Local cloned third-party OTP server
+OpenWA-OTP/
