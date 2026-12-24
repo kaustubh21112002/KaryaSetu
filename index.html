@@ -1,6 +1,13 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <script>
+      try {
+        var isLight = localStorage.getItem('karyasetu_theme') === 'light';
+        if (!isLight) document.documentElement.classList.add('dark');
+        document.documentElement.style.colorScheme = isLight ? 'light' : 'dark';
+      } catch (e) {}
+    </script>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
